@@ -7,10 +7,14 @@ export interface Settings {
   parallel: number
   /** Systembenachrichtigung nach Abschluss. */
   notifications: boolean
+  /** Oberflächensprache; "auto" folgt dem System. */
+  language: "auto" | "de" | "en"
+  /** Beim Start nach App-Updates suchen. */
+  autoUpdate: boolean
 }
 
 const KEY = "moodle-sync.settings"
-const DEFAULTS: Settings = { autoSyncHours: 6, parallel: 4, notifications: true }
+const DEFAULTS: Settings = { autoSyncHours: 6, parallel: 4, notifications: true, language: "auto", autoUpdate: true }
 
 let cache: Settings | null = null
 const listeners = new Set<() => void>()

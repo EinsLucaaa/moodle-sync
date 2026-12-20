@@ -9,8 +9,10 @@ import { Switch } from "@/components/ui/switch"
 import { api } from "@/lib/api"
 import { useDownloads } from "@/lib/downloads"
 import { formatRelative } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { downloadPrefs } from "@/lib/prefs"
 import { updateSettings, useSettings } from "@/lib/settings"
+import { checkForUpdate, installUpdate, useUpdater } from "@/lib/updater"
 import type { Account, Course } from "@/lib/types"
 import { cn } from "cn"
 
@@ -98,6 +100,7 @@ export function SettingsPage({
 }) {
   const [tab, setTab] = useState<TabId>("accounts")
   const settings = useSettings()
+  const update = useUpdater()
   const { theme, setTheme } = useTheme()
   const { clearLog, log } = useDownloads()
   const [dl, setDl] = useState(downloadPrefs.global)
@@ -276,18 +279,32 @@ export function SettingsPage({
           )}
 
           {tab === "look" && (
-            <Row title="Design" hint="„System“ folgt der Einstellung deines Betriebssystems.">
-              <Segmented
-                label="Design"
-                value={theme}
-                options={[
-                  { value: "light", label: "Hell" },
-                  { value: "dark", label: "Dunkel" },
-                  { value: "system", label: "System" },
-                ]}
-                onChange={setTheme}
-              />
-            </Row>
+            <>
+              <Row title="Design" hint="„System“ folgt der Einstellung deines Betriebssystems.">
+                <Segmented
+                  label="Design"
+                  value={theme}
+                  options={[
+                    { value: "light", label: "Hell" },
+                    { value: "dark", label: "Dunkel" },
+                    { value: "system", label: "System" },
+                  ]}
+                  onChange={setTheme}
+                />
+              </Row>
+              <Row title="Sprache" hint="„Automatisch“ folgt der Sprache deines Betriebssystems.">
+                <Segmented
+                  label="Sprache"
+                  value={settings.language}
+                  options={[
+                    { value: "auto", label: t("Automatisch") },
+                    { value: "de", label: "Deutsch" },
+                    { value: "en", label: "English" },
+                  ]}
+                  onChange={(language) => updateSettings({ language })}
+                />
+              </Row>
+            </>
           )}
 
           {tab === "data" && (
@@ -310,6 +327,33 @@ export function SettingsPage({
             <>
               <Row title="Moodle Sync" hint="Desktop-App, die deine Moodle-Kurse indexiert und Unterlagen gezielt in einen Ordner lädt.">
                 <Pill tone="neutral">Version {__APP_VERSION__}</Pill>
+              </Row>
+              <Row
+                title="Updates"
+                hint={
+                  update.status === "available"
+                    ? t("Version {version} ist verfügbar.", { version: update.version })
+                    : update.status === "downloading"
+                      ? t("Lädt Version {version} … {percent}", { version: update.version, percent: update.percent === null ? "" : `${update.percent} %` })
+                      : update.status === "uptodate"
+                        ? t("Du hast die neueste Version.")
+                        : update.status === "error"
+                          ? t("Suche fehlgeschlagen: {message}", { message: update.message })
+                          : t("Neue Versionen kommen von GitHub und sind signiert.")
+                }
+              >
+                {update.status === "available" ? (
+                  <Button className={btn} onClick={installUpdate}>
+                    Installieren und neu starten
+                  </Button>
+                ) : (
+                  <Button variant="outline" className={btn} onClick={checkForUpdate} disabled={update.status === "checking" || update.status === "downloading"}>
+                    {update.status === "checking" ? "Suche …" : "Nach Updates suchen"}
+                  </Button>
+                )}
+              </Row>
+              <Row title="Automatisch suchen" hint="Beim Start nach einer neuen Version fragen.">
+                <Switch checked={settings.autoUpdate} onCheckedChange={(autoUpdate) => updateSettings({ autoUpdate })} aria-label="Automatisch nach Updates suchen" />
               </Row>
               <Row title="Lizenz" hint="Siehe LICENSE im Projekt-Repository." />
             </>

@@ -20,7 +20,9 @@ import { api, isTauri, onSyncProgress } from "@/lib/api"
 import { DownloadsProvider, useDownloads } from "@/lib/downloads"
 import { flatten, formatBytes, formatRelative, KIND_LABELS, sortFiles } from "@/lib/format"
 import { downloadPrefs, useCoursePrefs } from "@/lib/prefs"
+import { useLang, t } from "@/lib/i18n"
 import { useSettings } from "@/lib/settings"
+import { checkForUpdate, installUpdate } from "@/lib/updater"
 import type { Account, FileKind, FlatFile, History, Index, SortKey } from "@/lib/types"
 import { DownloadsPage } from "@/pages/downloads-page"
 import { HomePage } from "@/pages/home-page"
@@ -32,8 +34,9 @@ const isTyping = (t: EventTarget | null) =>
 
 export function AppShell() {
   const [finished, setFinished] = useState(0)
+  const lang = useLang()
   return (
-    <DownloadsProvider onJobFinished={() => setFinished((n) => n + 1)}>
+    <DownloadsProvider key={lang} onJobFinished={() => setFinished((n) => n + 1)}>
       <Shell finishedTick={finished} />
     </DownloadsProvider>
   )
@@ -81,6 +84,22 @@ function Shell({ finishedTick }: { finishedTick: number }) {
   })
 
   const active = accounts.find((a) => a.id === activeId) ?? null
+
+  // Beim Start (einmal) nach einer neuen App-Version fragen.
+  const autoUpdate = settings.autoUpdate
+  useEffect(() => {
+    if (!autoUpdate || !isTauri()) return
+    const timer = setTimeout(() => {
+      void checkForUpdate().then((version) => {
+        if (version)
+          toast(t("Version {version} ist verfügbar", { version }), {
+            duration: 15000,
+            action: { label: t("Installieren"), onClick: () => void installUpdate() },
+          })
+      })
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [autoUpdate])
 
   const handleError = useCallback((title: string, e: unknown, accountId: string) => {
     const msg = String(e)

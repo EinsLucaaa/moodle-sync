@@ -1,9 +1,12 @@
-import { AlertTriangle, Check, FolderOpen, Loader2 } from "lucide-react"
+import { AlertTriangle, Check, FileStack, FolderOpen, Loader2 } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 import { btn, Card, PageHeader, Pill, SectionLabel } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import { failedFiles, useDownloads, type DownloadJob, type LogEntry } from "@/lib/downloads"
 import { courseAbbr, courseTone, formatBytes, formatDay, formatTime } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { cn } from "cn"
 
 const FINISHED = ["done", "skipped", "error", "cancelled"]
@@ -22,7 +25,27 @@ function jobBadge(job: DownloadJob) {
   )
 }
 
+async function exportForNotebook(setBusy: (b: boolean) => void) {
+  const source = await api.pickFolder(t("Ordner mit deinen heruntergeladenen Kursen"))
+  if (!source) return
+  const out = await api.pickFolder(t("Zielordner für den Export"))
+  if (!out) return
+  setBusy(true)
+  try {
+    const r = await api.exportNotebook(source, out)
+    toast.success(t("{merged} PDFs zusammengeführt", { merged: r.merged }), {
+      description: t("{pdfs} PDFs gebündelt, {copied} weitere Dateien kopiert.", { pdfs: r.pdfs, copied: r.copied }),
+      action: { label: t("Ordner öffnen"), onClick: () => void api.openFolder(out) },
+    })
+  } catch (e) {
+    toast.error(t("Export fehlgeschlagen"), { description: String(e) })
+  } finally {
+    setBusy(false)
+  }
+}
+
 export function DownloadsPage() {
+  const [exporting, setExporting] = useState(false)
   const { jobs, log, cancelRunning, removeQueued, retryFailed, dismiss, clearLog } = useDownloads()
   const running = jobs.find((j) => j.state === "running")
   const queued = jobs.filter((j) => j.state === "queued")
@@ -45,9 +68,15 @@ export function DownloadsPage() {
         title="Downloads"
         subtitle="Läuft im Hintergrund, du kannst die App währenddessen weiter benutzen."
         actions={
-          <Button variant="outline" className={btn} disabled={log.length === 0} onClick={clearLog}>
-            Verlauf leeren
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className={btn} disabled={exporting} onClick={() => void exportForNotebook(setExporting)} title={t("Führt die PDFs pro Abschnitt zusammen, z. B. für NotebookLM")}>
+              {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileStack className="size-4" />}
+              Für NotebookLM exportieren
+            </Button>
+            <Button variant="outline" className={btn} disabled={log.length === 0} onClick={clearLog}>
+              Verlauf leeren
+            </Button>
+          </div>
         }
       />
 
