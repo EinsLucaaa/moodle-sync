@@ -311,6 +311,7 @@ pub async fn run(
     token: String,
     dest: PathBuf,
     items: Vec<DownloadItem>,
+    parallel: usize,
     cancel: &AtomicBool,
 ) -> Result<(Summary, Vec<Completed>), String> {
     let site_host = host_of(&site_url)?;
@@ -331,7 +332,7 @@ pub async fn run(
                 (Completed { id: item.id, modified: item.modified, size: item.size }, r)
             }
         })
-        .buffer_unordered(4)
+        .buffer_unordered(parallel)
         .collect()
         .await;
 

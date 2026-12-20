@@ -1,9 +1,10 @@
-import { AlertCircle, AlertTriangle, ChevronRight, Eye, EyeOff, FileStack, MoreHorizontal, Star } from "lucide-react"
+import { AlertCircle, AlertTriangle, ChevronRight, Eye, EyeOff, MoreHorizontal, Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { formatBytes } from "@/lib/format"
+import { Pill } from "@/components/page"
+import { courseAbbr, courseTone, formatBytes } from "@/lib/format"
 import type { Course } from "@/lib/types"
 import { cn } from "cn"
 
@@ -14,8 +15,15 @@ export interface CourseInfo {
   ids: string[]
 }
 
-function hue(id: number) {
-  return (id * 47) % 360
+export function CourseBadge({ course, className }: { course: Course; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl text-[13px] font-extrabold", courseTone(course.id), className)}
+    >
+      {courseAbbr(course)}
+    </span>
+  )
 }
 
 function CourseCard({
@@ -39,7 +47,6 @@ function CourseCard({
   onToggleFav: () => void
   onToggleHidden: () => void
 }) {
-  const h = hue(course.id)
   return (
     <div
       role="button"
@@ -47,87 +54,78 @@ function CourseCard({
       onClick={onOpen}
       onKeyDown={(e) => e.key === "Enter" && onOpen()}
       className={cn(
-        "group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-xs outline-none transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        "group relative flex cursor-pointer flex-col gap-4 rounded-[18px] border bg-card p-4 text-left outline-none transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
         selectedCount > 0 && "border-primary/50 ring-1 ring-primary/30",
         hidden && "opacity-60",
       )}
     >
-      <div
-        className="h-1.5"
-        style={{ background: `linear-gradient(90deg, oklch(0.72 0.15 ${h}), oklch(0.62 0.18 ${(h + 40) % 360}))` }}
-      />
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight">{course.fullname}</p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{course.shortname}</p>
-          </div>
-          <div className="-mr-1 flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              onClick={onToggleFav}
-              className={cn(!favorite && "opacity-0 group-hover:opacity-100")}
-              aria-label="Favorit"
+      <div className="flex items-start gap-3">
+        <CourseBadge course={course} />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-[15px] font-bold leading-snug">{course.fullname}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{course.shortname}</p>
+        </div>
+        <div className="-mr-1 flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onToggleFav}
+            className={cn(!favorite && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}
+            aria-label={favorite ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+            aria-pressed={favorite}
+          >
+            <Star className={cn(favorite && "fill-amber-500 text-amber-500")} />
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="ghost" size="icon-sm" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label="Mehr" />}
             >
-              <Star className={cn(favorite && "fill-amber-400 text-amber-400")} />
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon-xs" className="opacity-0 group-hover:opacity-100" aria-label="Mehr" />}
-              >
-                <MoreHorizontal />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={onToggleHidden}>
-                  {hidden ? <Eye /> : <EyeOff />} {hidden ? "Einblenden" : "Ausblenden"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onToggleHidden}>
+                {hidden ? <Eye /> : <EyeOff />} {hidden ? "Einblenden" : "Ausblenden"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+      </div>
 
-        {course.progress != null && (
-          <div className="h-1 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, course.progress)}%` }} />
-          </div>
-        )}
+      {course.progress != null && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, course.progress)}%` }} />
+        </div>
+      )}
 
-        <div className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
-          {course.error ? (
-            <span className="flex items-center gap-1.5 text-destructive">
-              <AlertCircle className="size-3.5" /> {course.error}
+      <div className="mt-auto flex items-center gap-2 text-[13px] text-muted-foreground">
+        {course.error ? (
+          <span className="flex items-center gap-1.5 font-medium text-destructive">
+            <AlertCircle className="size-4" /> {course.error}
+          </span>
+        ) : (
+          <>
+            <span>
+              {info.files} {info.files === 1 ? "Datei" : "Dateien"} · {formatBytes(info.size)}
             </span>
-          ) : (
-            <>
-              <span className="flex items-center gap-1.5">
-                <FileStack className="size-3.5" /> {info.files}
+            {course.warning && (
+              <span title={course.warning} className="text-amber-600">
+                <AlertTriangle className="size-4" />
               </span>
-              <span>· {formatBytes(info.size)}</span>
-              {course.warning && (
-                <span title={course.warning} className="text-amber-500">
-                  <AlertTriangle className="size-3.5" />
-                </span>
-              )}
-              {info.newCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary">
-                  {info.newCount} neu
-                </span>
-              )}
-              {info.ids.length > 0 && (
-                <span className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                  {selectedCount > 0 && <span>{selectedCount} gewählt</span>}
-                  <Checkbox
-                    checked={selectedCount === info.ids.length}
-                    indeterminate={selectedCount > 0 && selectedCount < info.ids.length}
-                    onCheckedChange={onToggleSelect}
-                    aria-label="Ganzen Kurs auswählen"
-                  />
-                </span>
-              )}
-            </>
-          )}
-        </div>
+            )}
+            {info.newCount > 0 && <Pill>{info.newCount} neu</Pill>}
+            {info.ids.length > 0 && (
+              <span className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                {selectedCount > 0 && <span>{selectedCount} gewählt</span>}
+                <Checkbox
+                  checked={selectedCount === info.ids.length}
+                  indeterminate={selectedCount > 0 && selectedCount < info.ids.length}
+                  onCheckedChange={onToggleSelect}
+                  aria-label="Ganzen Kurs auswählen"
+                />
+              </span>
+            )}
+          </>
+        )}
       </div>
     </div>
   )
@@ -139,7 +137,6 @@ export function CourseGrid({
   info,
   selected,
   favs,
-  header,
   onOpen,
   onToggle,
   onToggleFav,
@@ -150,7 +147,6 @@ export function CourseGrid({
   info: Map<number, CourseInfo>
   selected: Set<string>
   favs: Set<number>
-  header: React.ReactNode
   onOpen: (id: number) => void
   onToggle: (ids: string[], on: boolean) => void
   onToggleFav: (id: number) => void
@@ -173,14 +169,13 @@ export function CourseGrid({
       />
     )
   }
-  const grid = "grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-4"
+  const grid = "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4"
   return (
-    <div className="h-full overflow-y-auto px-6 pb-28 pt-4">
-      {header}
+    <div>
       <div className={grid}>{courses.map((c) => card(c, false))}</div>
       {hiddenCourses.length > 0 && (
         <Collapsible className="mt-8">
-          <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+          <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
             <ChevronRight className="size-4 transition-transform group-data-[panel-open]:rotate-90" />
             Ausgeblendet ({hiddenCourses.length})
           </CollapsibleTrigger>

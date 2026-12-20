@@ -31,8 +31,8 @@ export const api = {
   preview: (accountId: string, url: string, name: string, isLink: boolean): Promise<void> =>
     isTauri() ? invoke("preview_file", { accountId, url, name, isLink }) : Promise.resolve(),
 
-  download: (accountId: string, dest: string, items: DownloadItem[]): Promise<DownloadSummary> =>
-    isTauri() ? invoke("download_files", { accountId, dest, items }) : mockDownload(items),
+  download: (accountId: string, dest: string, items: DownloadItem[], parallel?: number): Promise<DownloadSummary> =>
+    isTauri() ? invoke("download_files", { accountId, dest, items, parallel }) : mockDownload(items),
 
   cancelDownload: (): Promise<void> => (isTauri() ? invoke("cancel_download") : Promise.resolve(mockCancel())),
 

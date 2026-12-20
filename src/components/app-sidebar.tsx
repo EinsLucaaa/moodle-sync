@@ -1,8 +1,7 @@
-import { Check, ChevronsUpDown, FileStack, GraduationCap, LayoutGrid, Moon, Plus, Sparkles, Star, Sun, Trash2 } from "lucide-react"
+import { Check, ChevronsUpDown, Download, FileStack, Home, LayoutGrid, Moon, Plus, RefreshCw, SlidersHorizontal, Sparkles, Star, Trash2 } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,31 +11,69 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@/components/ui/sidebar"
-import type { Account, Course } from "@/lib/types"
+import { Switch } from "@/components/ui/switch"
+import type { Account } from "@/lib/types"
+import { cn } from "cn"
 
-export type NavView = "courses" | "files" | "new"
+export type NavView = "home" | "courses" | "files" | "new" | "downloads" | "favorites" | "settings"
 
-function AccountAvatar({ account, className }: { account: Account; className?: string }) {
+export function AccountAvatar({ account, className }: { account: Account; className?: string }) {
   return (
     <Avatar className={className}>
       {account.icon && <AvatarImage src={account.icon} alt="" />}
-      <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
-        {(account.siteName || account.username).slice(0, 1).toUpperCase()}
+      <AvatarFallback className="bg-orange-500/15 text-xs font-extrabold text-orange-700 dark:text-orange-300">
+        {(account.fullname || account.siteName || account.username)
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join("")
+          .toUpperCase()}
       </AvatarFallback>
     </Avatar>
+  )
+}
+
+function NavItem({
+  icon: Icon,
+  label,
+  active,
+  badge,
+  strongBadge,
+  onClick,
+}: {
+  icon: typeof Home
+  label: string
+  active: boolean
+  badge?: number
+  strongBadge?: boolean
+  onClick: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+          active ? "bg-accent font-bold text-primary" : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        <Icon className="size-5 shrink-0" />
+        <span className="flex-1 truncate">{label}</span>
+        {!!badge && (
+          <span
+            className={cn(
+              "flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-bold",
+              active ? "bg-primary text-primary-foreground" : "bg-accent text-primary",
+              strongBadge === false && "bg-muted text-muted-foreground",
+            )}
+          >
+            {badge}
+          </span>
+        )}
+      </button>
+    </li>
   )
 }
 
@@ -45,137 +82,92 @@ export function AppSidebar({
   active,
   demo,
   view,
-  courseCount,
-  fileCount,
   newCount,
-  favorites,
+  downloadCount,
   onView,
   onSelectAccount,
   onAddAccount,
   onRemoveAccount,
-  onOpenCourse,
 }: {
   accounts: Account[]
   active: Account | null
   demo: boolean
   view: NavView | null
-  courseCount: number
-  fileCount: number
   newCount: number
-  favorites: Course[]
+  downloadCount: number
   onView: (view: NavView) => void
   onSelectAccount: (id: string) => void
   onAddAccount: () => void
   onRemoveAccount: (account: Account) => void
-  onOpenCourse: (id: number) => void
 }) {
   const { resolvedTheme, setTheme } = useTheme()
+  const dark = resolvedTheme === "dark"
+  const item = (id: NavView, label: string, icon: typeof Home, badge?: number) => (
+    <NavItem icon={icon} label={label} active={view === id} badge={badge} onClick={() => onView(id)} />
+  )
   return (
-    <Sidebar>
-      <SidebarHeader className="pt-10">
-        <div className="flex items-center gap-2 px-2 pb-1">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-            <GraduationCap className="size-4" />
+    <nav aria-label="Hauptnavigation" className="flex w-65 shrink-0 flex-col gap-5 overflow-y-auto rounded-[20px] bg-card px-3.5 py-5">
+      <div className="flex items-center gap-2.5 px-2">
+        <span className="flex size-9 items-center justify-center rounded-[11px] bg-primary text-primary-foreground">
+          <RefreshCw className="size-5" strokeWidth={2.2} />
+        </span>
+        <span className="text-[17px] font-extrabold tracking-tight">Moodle Sync</span>
+        {demo && <Badge variant="secondary">Demo</Badge>}
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label="Konto wechseln"
+          className="flex min-h-14 w-full items-center gap-2.5 rounded-[14px] border bg-background p-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {active ? <AccountAvatar account={active} className="size-9" /> : <span className="size-9 rounded-full bg-muted" />}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-bold">{active?.fullname || active?.username || "Kein Konto"}</span>
+            <span className="truncate text-xs text-muted-foreground">{active?.siteName || "Anmelden"}</span>
           </span>
-          <span className="text-sm font-semibold tracking-tight">Moodle Sync</span>
-          {demo && <Badge variant="secondary">Demo</Badge>}
-        </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<SidebarMenuButton size="lg" className="border bg-background shadow-xs" />}>
-                {active ? (
-                  <AccountAvatar account={active} className="size-8 rounded-lg" />
-                ) : (
-                  <span className="size-8 rounded-lg bg-muted" />
-                )}
-                <span className="grid min-w-0 flex-1 text-left leading-tight">
-                  <span className="truncate text-sm font-medium">{active?.siteName || "Kein Konto"}</span>
-                  <span className="truncate text-xs text-muted-foreground">{active?.fullname || active?.username || "Anmelden"}</span>
-                </span>
-                <ChevronsUpDown className="size-4 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Konten</DropdownMenuLabel>
-                  {accounts.map((a) => (
-                    <DropdownMenuItem key={a.id} onClick={() => onSelectAccount(a.id)} className="gap-2.5">
-                      <AccountAvatar account={a} className="size-6 rounded-md" />
-                      <span className="min-w-0 flex-1 truncate">{a.siteName || a.siteUrl}</span>
-                      {a.id === active?.id && <Check className="size-4" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onAddAccount}>
-                  <Plus /> Konto hinzufügen
-                </DropdownMenuItem>
-                {active && (
-                  <DropdownMenuItem variant="destructive" onClick={() => onRemoveAccount(active)}>
-                    <Trash2 /> Konto entfernen
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
+          <ChevronsUpDown className="size-4 text-muted-foreground" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-64">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Konten</DropdownMenuLabel>
+            {accounts.map((a) => (
+              <DropdownMenuItem key={a.id} onClick={() => onSelectAccount(a.id)} className="gap-2.5">
+                <AccountAvatar account={a} className="size-6" />
+                <span className="min-w-0 flex-1 truncate">{a.siteName || a.siteUrl}</span>
+                {a.id === active?.id && <Check className="size-4" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onAddAccount}>
+            <Plus /> Konto hinzufügen
+          </DropdownMenuItem>
+          {active && (
+            <DropdownMenuItem variant="destructive" onClick={() => onRemoveAccount(active)}>
+              <Trash2 /> Konto entfernen
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Übersicht</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton isActive={view === "courses"} onClick={() => onView("courses")}>
-                  <LayoutGrid /> Kurse
-                </SidebarMenuButton>
-                <SidebarMenuBadge>{courseCount}</SidebarMenuBadge>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton isActive={view === "files"} onClick={() => onView("files")}>
-                  <FileStack /> Alle Dateien
-                </SidebarMenuButton>
-                <SidebarMenuBadge>{fileCount}</SidebarMenuBadge>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton isActive={view === "new"} onClick={() => onView("new")}>
-                  <Sparkles /> Neu seit Download
-                </SidebarMenuButton>
-                {newCount > 0 && <SidebarMenuBadge className="bg-primary/15 text-primary">{newCount}</SidebarMenuBadge>}
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {item("home", "Übersicht", Home)}
+        {item("courses", "Kurse", LayoutGrid)}
+        {item("files", "Alle Dateien", FileStack)}
+        {item("new", "Neu seit Download", Sparkles, newCount)}
+        {item("downloads", "Downloads", Download, downloadCount)}
+        {item("favorites", "Favoriten", Star)}
+      </ul>
 
-        {favorites.length > 0 && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Favoriten</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {favorites.map((c) => (
-                  <SidebarMenuItem key={c.id}>
-                    <SidebarMenuButton onClick={() => onOpenCourse(c.id)}>
-                      <Star className="fill-amber-400 text-amber-400" />
-                      <span className="truncate">{c.shortname || c.fullname}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-      </SidebarContent>
-
-      <SidebarFooter>
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs text-muted-foreground">v0.1</span>
-          <Button variant="ghost" size="icon-sm" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-            <Sun className="hidden dark:block" />
-            <Moon className="dark:hidden" />
-          </Button>
-        </div>
-      </SidebarFooter>
-    </Sidebar>
+      <div className="mt-auto flex flex-col gap-1 border-t pt-3.5">
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">{item("settings", "Einstellungen", SlidersHorizontal)}</ul>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted">
+          <Moon className="size-5 shrink-0" />
+          <span className="flex-1">Dunkles Design</span>
+          <Switch checked={dark} onCheckedChange={(on) => setTheme(on ? "dark" : "light")} aria-label="Dunkles Design" />
+        </label>
+        <p className="mx-3 mt-1.5 text-xs text-muted-foreground">Version {__APP_VERSION__}</p>
+      </div>
+    </nav>
   )
 }
