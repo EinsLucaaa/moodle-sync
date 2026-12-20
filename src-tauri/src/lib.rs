@@ -1,4 +1,5 @@
 mod download;
+mod export;
 mod moodle;
 
 use std::{
@@ -357,6 +358,13 @@ fn cancel_download(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+async fn export_notebooklm(source: String, out: String) -> Result<export::ExportSummary, String> {
+    tokio::task::spawn_blocking(move || export::run(&PathBuf::from(source), &PathBuf::from(out)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     if !p.is_dir() {
@@ -405,7 +413,8 @@ pub fn run() {
             refresh_icon,
             preview_file,
             cancel_download,
-            open_folder
+            open_folder,
+            export_notebooklm
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von Moodle Sync");
