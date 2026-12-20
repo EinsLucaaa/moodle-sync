@@ -178,8 +178,8 @@ Tests: `cargo test --manifest-path src-tauri/Cargo.toml` (path sanitizing, URL n
 
 ## Releasing
 
-Pushing a `v*` tag runs the release workflow, which builds all platforms and creates a **draft** release. Publish the
-draft so the updater (`releases/latest/download/latest.json`) can see it.
+Pushing a `v*` tag runs the release workflow: it builds all platforms, then publishes the release automatically
+(including `latest.json` for the updater at `releases/latest/download/latest.json`).
 
 One-time setup for signed updates: generate a key with `pnpm tauri signer generate -w ~/.tauri/moodle-sync.key`,
 put the public key into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, and add the private key as the GitHub
