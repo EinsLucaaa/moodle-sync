@@ -8,11 +8,20 @@
 </p>
 
 <p align="center">
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/EinsLucaaa/moodle-sync?color=2F5BEA"></a>
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/EinsLucaaa/moodle-sync/total?color=2F5BEA"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/EinsLucaaa/moodle-sync"></a>
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white">
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white">
   <img alt="Platforms" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey">
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>⬇ Download the latest release</b></a>
+  &nbsp;·&nbsp; <a href="#installation">Install guide</a>
+  &nbsp;·&nbsp; <a href="#compatibility">Does it work with my university?</a>
 </p>
 
 <p align="center">
@@ -84,17 +93,33 @@ Typical use cases:
 ## Installation
 
 ### Prebuilt app
-Bundles for macOS, Windows and Linux are available under [Releases](../../releases).
+Grab the file for your system from the [latest release](../../releases/latest):
 
-> The builds are **not signed with an Apple Developer certificate**. For downloads from the browser, macOS may
-> therefore report "Moodle Sync is damaged". The app is fine; it is just the quarantine flag. Remove it once in the
-> terminal (move the app to **Applications** first):
+| System | File |
+| --- | --- |
+| macOS, Apple Silicon (M1 and newer) | `Moodle.Sync_<version>_aarch64.dmg` |
+| macOS, Intel | `Moodle.Sync_<version>_x64.dmg` |
+| Windows | `Moodle.Sync_<version>_x64-setup.exe` (or `.msi`) |
+| Linux | `.AppImage` (self-updating), `.deb` or `.rpm` |
+
+Once installed, the app **updates itself**: it checks GitHub Releases on start and installs signed updates with one
+click. Every update is verified against a public key built into the app.
+
+> The builds are **not signed with an Apple Developer or Windows code-signing certificate** (that costs money; the
+> project is free and open source). Expect a warning on first launch:
 >
-> ```bash
-> xattr -dr com.apple.quarantine "/Applications/Moodle Sync.app"
-> ```
+> - **macOS** may report "Moodle Sync is damaged". The app is fine; it is just the quarantine flag. Move the app to
+>   **Applications**, then run once:
 >
-> For the "unverified developer" message, use **System Settings → Privacy & Security → Open Anyway** instead.
+>   ```bash
+>   xattr -dr com.apple.quarantine "/Applications/Moodle Sync.app"
+>   ```
+>
+>   For "unverified developer", use **System Settings → Privacy & Security → Open Anyway** instead.
+> - **Windows** SmartScreen: click **More info → Run anyway**.
+>
+> If you would rather not trust a binary, [build it from source](#build-from-source); the release workflow in
+> `.github/workflows/release.yml` shows exactly how the published files are built.
 
 ### Build from source
 Requirements: [Node](https://nodejs.org) 22+, [pnpm](https://pnpm.io), [Rust](https://rustup.rs) and the
@@ -185,6 +210,22 @@ One-time setup for signed updates: generate a key with `pnpm tauri signer genera
 put the public key into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, and add the private key as the GitHub
 secret `TAURI_SIGNING_PRIVATE_KEY` (plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if you set one). Keep the key safe:
 without it you cannot ship updates to existing installs.
+
+## Contributing
+
+Issues and pull requests are welcome, especially reports about Moodle setups that do not work (include your Moodle
+version if you know it, but **never post tokens, passwords or your Moodle address if it identifies you**). For larger
+changes please open an issue first. Before sending a PR, run:
+
+```bash
+pnpm lint && pnpm build && cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+UI strings live in the code as German source text with English translations in `src/lib/en.ts` (`t("…")`); new
+strings need an entry there.
+
+**Security issues:** please report them privately through GitHub's "Report a vulnerability" button under the
+Security tab instead of a public issue.
 
 ## Usage note
 
