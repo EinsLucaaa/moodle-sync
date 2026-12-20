@@ -1,25 +1,27 @@
-import { File, FileArchive, Link2, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Presentation } from "lucide-react"
 import type { FileKind } from "@/lib/types"
 import { cn } from "cn"
 
-const ICONS: Record<FileKind, { icon: typeof File; color: string }> = {
-  link: { icon: Link2, color: "text-sky-500 bg-sky-500/10" },
-  pdf: { icon: FileText, color: "text-red-500 bg-red-500/10" },
-  doc: { icon: FileText, color: "text-blue-500 bg-blue-500/10" },
-  slides: { icon: Presentation, color: "text-orange-500 bg-orange-500/10" },
-  sheet: { icon: FileSpreadsheet, color: "text-emerald-500 bg-emerald-500/10" },
-  image: { icon: FileImage, color: "text-pink-500 bg-pink-500/10" },
-  archive: { icon: FileArchive, color: "text-amber-500 bg-amber-500/10" },
-  media: { icon: FileVideo, color: "text-violet-500 bg-violet-500/10" },
-  code: { icon: FileCode, color: "text-cyan-500 bg-cyan-500/10" },
-  other: { icon: File, color: "text-muted-foreground bg-muted" },
+const BADGES: Record<FileKind, { label: string; color: string }> = {
+  link: { label: "LINK", color: "bg-sky-500/12 text-sky-700 dark:text-sky-300" },
+  pdf: { label: "PDF", color: "bg-red-500/12 text-red-700 dark:text-red-300" },
+  doc: { label: "DOC", color: "bg-blue-500/12 text-blue-700 dark:text-blue-300" },
+  slides: { label: "PPT", color: "bg-orange-500/12 text-orange-700 dark:text-orange-300" },
+  sheet: { label: "XLS", color: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+  image: { label: "IMG", color: "bg-pink-500/12 text-pink-700 dark:text-pink-300" },
+  archive: { label: "ZIP", color: "bg-slate-500/15 text-slate-700 dark:text-slate-300" },
+  media: { label: "MEDIA", color: "bg-violet-500/12 text-violet-700 dark:text-violet-300" },
+  code: { label: "CODE", color: "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" },
+  other: { label: "DATEI", color: "bg-muted text-muted-foreground" },
 }
 
 export function FileIcon({ kind, className }: { kind: FileKind; className?: string }) {
-  const { icon: Icon, color } = ICONS[kind]
+  const { label, color } = BADGES[kind]
   return (
-    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", color, className)}>
-      <Icon className="size-4" />
+    <span
+      aria-hidden
+      className={cn("flex size-9 shrink-0 items-center justify-center rounded-[9px] text-[10px] font-extrabold tracking-wide", color, className)}
+    >
+      {label}
     </span>
   )
 }

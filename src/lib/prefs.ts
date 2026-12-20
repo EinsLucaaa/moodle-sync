@@ -25,6 +25,7 @@ export interface DownloadPrefs {
 
 export const downloadPrefs = {
   global: (): DownloadPrefs => read("download", { dest: null, courseFolder: true, sectionFolder: true }),
+  setGlobal: (prefs: DownloadPrefs) => write("download", prefs),
   forCourse: (accountId: string, courseId: number): DownloadPrefs | null =>
     read<DownloadPrefs | null>(`download:${accountId}:${courseId}`, null),
   save: (accountId: string, courseIds: number[], prefs: DownloadPrefs) => {

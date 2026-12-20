@@ -216,6 +216,7 @@ async fn download_files(
     account_id: String,
     dest: String,
     items: Vec<download::DownloadItem>,
+    parallel: Option<usize>,
 ) -> Result<download::Summary, String> {
     let account = find_account(&app, &account_id)?;
     let dest = PathBuf::from(dest);
@@ -230,6 +231,7 @@ async fn download_files(
         account.token,
         dest,
         items,
+        parallel.unwrap_or(4).clamp(1, 8),
         &state.cancel,
     )
     .await?;

@@ -1,39 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { ArrowDownToLine, Command as CommandIcon, Download, FileStack, GraduationCap, HardDrive, Loader2, RefreshCw, Search, Sparkles, X } from "lucide-react"
+import { ArrowDownToLine, Command as CommandIcon, Download, FileStack, FolderOpen, Loader2, RefreshCw, Search, Sparkles, Star } from "lucide-react"
 import { toast } from "sonner"
 import { AppSidebar, type NavView } from "@/components/app-sidebar"
 import { CommandPalette } from "@/components/command-palette"
-import { CourseGrid, type CourseInfo } from "@/components/course-grid"
+import { CourseBadge, CourseGrid, type CourseInfo } from "@/components/course-grid"
 import { DownloadDialog } from "@/components/download-dialog"
 import { FileList, type FileGroup } from "@/components/file-list"
+import { FilterBar } from "@/components/filter-bar"
 import { LoginDialog } from "@/components/login-dialog"
+import { Onboarding } from "@/components/onboarding"
+import { btn, Card, PageHeader } from "@/components/page"
+import { StateCard } from "@/components/state-card"
 import { useTheme } from "@/components/theme-provider"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Input } from "@/components/ui/input"
 import { Kbd } from "@/components/ui/kbd"
 import { Progress } from "@/components/ui/progress"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api, isTauri, onSyncProgress } from "@/lib/api"
-import { flatten, formatBytes, formatRelative, KIND_LABELS, SORT_LABELS, sortFiles } from "@/lib/format"
-import { useCoursePrefs } from "@/lib/prefs"
+import { DownloadsProvider, useDownloads } from "@/lib/downloads"
+import { flatten, formatBytes, formatRelative, KIND_LABELS, sortFiles } from "@/lib/format"
+import { downloadPrefs, useCoursePrefs } from "@/lib/prefs"
+import { useSettings } from "@/lib/settings"
 import type { Account, FileKind, FlatFile, History, Index, SortKey } from "@/lib/types"
+import { DownloadsPage } from "@/pages/downloads-page"
+import { HomePage } from "@/pages/home-page"
+import { SettingsPage } from "@/pages/settings-page"
 import { cn } from "cn"
-
-const AUTO_SYNC_AFTER_MS = 6 * 60 * 60 * 1000
-
-type Tab = "courses" | "files"
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
 
 export function AppShell() {
+  const [finished, setFinished] = useState(0)
+  return (
+    <DownloadsProvider onJobFinished={() => setFinished((n) => n + 1)}>
+      <Shell finishedTick={finished} />
+    </DownloadsProvider>
+  )
+}
+
+function Shell({ finishedTick }: { finishedTick: number }) {
   const [ready, setReady] = useState(false)
   const demo = useSyncExternalStore(
     () => () => {},
@@ -41,30 +47,38 @@ export function AppShell() {
     () => false,
   )
   const { resolvedTheme, setTheme } = useTheme()
+  const settings = useSettings()
+  const { pending } = useDownloads()
   const [accounts, setAccounts] = useState<Account[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [index, setIndex] = useState<Index | null>(null)
   const [history, setHistory] = useState<History>({})
   const [sync, setSync] = useState<{ done: number; total: number; course: string } | null>(null)
+  const [syncError, setSyncError] = useState<string | null>(null)
+  const [route, setRoute] = useState<NavView>("home")
   const [courseId, setCourseId] = useState<number | null>(null)
-  const [tab, setTab] = useState<Tab>("courses")
-  const [onlyNew, setOnlyNew] = useState(false)
+  const [onlyNewFilter, setOnlyNewFilter] = useState(false)
   const [query, setQuery] = useState("")
   const [kinds, setKinds] = useState<FileKind[]>([])
   const [sort, setSort] = useState<SortKey>("moodle")
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [onboarding, setOnboarding] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [loginPrefill, setLoginPrefill] = useState<{ site: string; user: string } | undefined>()
   const [downloadFiles, setDownloadFiles] = useState<FlatFile[] | null>(null)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [destTick, setDestTick] = useState(0)
   const filterRef = useRef<HTMLInputElement>(null)
+  const scrollRef = useRef<HTMLElement>(null)
   const accountsRef = useRef<Account[]>([])
   const iconTried = useRef(new Set<string>())
+  const autoSyncHours = useRef(settings.autoSyncHours)
   const prefs = useCoursePrefs(activeId)
 
   useEffect(() => {
     accountsRef.current = accounts
-  }, [accounts])
+    autoSyncHours.current = settings.autoSyncHours
+  })
 
   const active = accounts.find((a) => a.id === activeId) ?? null
 
@@ -83,9 +97,11 @@ export function AppShell() {
   const runSync = useCallback(
     async (id: string) => {
       setSync({ done: 0, total: 0, course: "" })
+      setSyncError(null)
       try {
         setIndex(await api.syncIndex(id))
       } catch (e) {
+        if (!String(e).includes("abgelaufen")) setSyncError(String(e))
         handleError("Synchronisierung fehlgeschlagen", e, id)
       } finally {
         setSync(null)
@@ -98,19 +114,21 @@ export function AppShell() {
     async (id: string) => {
       setActiveId(id)
       setCourseId(null)
-      setTab("courses")
-      setOnlyNew(false)
+      setRoute("home")
+      setOnlyNewFilter(false)
       setQuery("")
       setKinds([])
       setSelected(new Set())
       setIndex(null)
       setHistory({})
+      setSyncError(null)
       const [cached, hist] = await Promise.all([api.loadIndex(id).catch(() => null), api.loadHistory(id).catch(() => ({}))])
       setHistory(hist)
       if (cached) {
         setIndex(cached)
         // Beim Start im Hintergrund auffrischen, wenn der Stand alt ist.
-        if (Date.now() - cached.syncedAt > AUTO_SYNC_AFTER_MS) void runSync(id)
+        const hours = autoSyncHours.current
+        if (hours > 0 && Date.now() - cached.syncedAt > hours * 3600_000) void runSync(id)
       } else {
         await runSync(id)
       }
@@ -124,7 +142,7 @@ export function AppShell() {
       .then((list) => {
         setAccounts(list)
         if (list.length) void selectAccount(list[0].id)
-        else setLoginOpen(true)
+        else setOnboarding(true)
       })
       .catch((e) => toast.error("Konten konnten nicht geladen werden", { description: String(e) }))
       .finally(() => setReady(true))
@@ -143,6 +161,11 @@ export function AppShell() {
   }, [accounts])
 
   useEffect(() => onSyncProgress(setSync), [])
+
+  // Neu/Geändert-Status nach jedem abgeschlossenen Download auffrischen.
+  useEffect(() => {
+    if (activeId && finishedTick > 0) void api.loadHistory(activeId).then(setHistory)
+  }, [finishedTick, activeId])
 
   const allFiles = useMemo(() => flatten(index, history), [index, history])
   const fileMap = useMemo(() => new Map(allFiles.map((f) => [f.id, f])), [allFiles])
@@ -168,34 +191,32 @@ export function AppShell() {
     return { shownCourses: visible, hiddenCourses: list.filter((c) => prefs.hidden.has(c.id)) }
   }, [index, prefs.favs, prefs.hidden])
 
-  const totals = useMemo(() => {
-    let files = 0
-    let size = 0
-    let fresh = 0
-    for (const c of shownCourses) {
-      const i = info.get(c.id)
-      if (!i) continue
-      files += i.files
-      size += i.size
-      fresh += i.newCount
-    }
-    return { files, size, fresh }
-  }, [shownCourses, info])
+  const shownFiles = useMemo(() => allFiles.filter((f) => !prefs.hidden.has(f.courseId)), [allFiles, prefs.hidden])
+  const freshTotal = useMemo(() => shownFiles.filter((f) => f.status !== "synced").length, [shownFiles])
 
   const inCourse = courseId !== null
-  const searching = query.trim() !== "" || kinds.length > 0 || onlyNew
-  const flatMode = !inCourse && (tab === "files" || searching)
+  const inFileView = inCourse || route === "files" || route === "new"
+  const newOnly = route === "new" || onlyNewFilter
+
+  // Dateien im aktuellen Geltungsbereich (Kurs oder alle sichtbaren Kurse), noch ohne Suche und Filter.
+  const scoped = useMemo(
+    () => (courseId !== null ? allFiles.filter((f) => f.courseId === courseId) : shownFiles),
+    [allFiles, shownFiles, courseId],
+  )
+  const availableKinds = useMemo(() => {
+    const present = new Set(scoped.map((f) => f.kind))
+    return (Object.keys(KIND_LABELS) as FileKind[]).filter((k) => present.has(k))
+  }, [scoped])
 
   const visible = useMemo(() => {
     const tokens = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return allFiles.filter((f) => {
-      if (courseId !== null ? f.courseId !== courseId : prefs.hidden.has(f.courseId)) return false
+    return scoped.filter((f) => {
       if (kinds.length && !kinds.includes(f.kind)) return false
-      if (onlyNew && f.status === "synced") return false
+      if (newOnly && f.status === "synced") return false
       const hay = `${f.name} ${f.moduleName} ${f.sectionName} ${f.courseName}`.toLowerCase()
       return tokens.every((t) => hay.includes(t))
     })
-  }, [allFiles, courseId, kinds, onlyNew, query, prefs.hidden])
+  }, [scoped, kinds, newOnly, query])
 
   const groups = useMemo<FileGroup[]>(() => {
     const map = new Map<string, FileGroup>()
@@ -226,24 +247,31 @@ export function AppShell() {
   const selectedSize = selectedFiles.reduce((s, f) => s + f.size, 0)
   const visibleIds = useMemo(() => visible.map((f) => f.id), [visible])
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selected.has(id))
-  const courseNewIds = course ? (info.get(course.id)?.ids ?? []).filter((id) => fileMap.get(id)?.status !== "synced") : []
+  const courseNewFiles = course
+    ? (info.get(course.id)?.ids ?? []).map((id) => fileMap.get(id)).filter((f): f is FlatFile => !!f && f.status !== "synced")
+    : []
+
+  function resetFilters() {
+    setQuery("")
+    setKinds([])
+    setOnlyNewFilter(false)
+  }
 
   function openCourse(id: number | null) {
     setCourseId(id)
-    setQuery("")
-    setKinds([])
-    setOnlyNew(false)
+    if (id !== null) setRoute("courses")
+    resetFilters()
+    scrollRef.current?.scrollTo({ top: 0 })
   }
 
   function showView(view: NavView) {
     setCourseId(null)
-    setQuery("")
-    setKinds([])
-    setTab(view === "courses" ? "courses" : "files")
-    setOnlyNew(view === "new")
+    resetFilters()
+    setRoute(view)
+    scrollRef.current?.scrollTo({ top: 0 })
   }
 
-  const navView: NavView | null = inCourse ? null : onlyNew ? "new" : tab === "files" ? "files" : "courses"
+  const navView: NavView = inCourse ? "courses" : route
 
   async function removeAccount(a: Account) {
     await api.removeAccount(a.id)
@@ -253,7 +281,7 @@ export function AppShell() {
       setIndex(null)
       setActiveId(null)
       if (rest.length) void selectAccount(rest[0].id)
-      else setLoginOpen(true)
+      else setOnboarding(true)
     }
   }
 
@@ -269,9 +297,24 @@ export function AppShell() {
     }
   }
 
-  const refreshHistory = useCallback(() => {
-    if (activeId) void api.loadHistory(activeId).then(setHistory)
-  }, [activeId])
+  const askDownload = useCallback((files: FlatFile[]) => {
+    if (files.length) setDownloadFiles(files)
+  }, [])
+
+  // Zielordner des geöffneten Kurses (gemerkt vom letzten Download).
+  const courseDest = useMemo(() => {
+    void destTick
+    return active && course ? (downloadPrefs.forCourse(active.id, course.id)?.dest ?? null) : null
+  }, [active, course, destTick])
+
+  async function pickCourseDest() {
+    if (!active || !course) return
+    const dir = await api.pickFolder()
+    if (!dir) return
+    const base = downloadPrefs.forCourse(active.id, course.id) ?? downloadPrefs.global()
+    downloadPrefs.save(active.id, [course.id], { ...base, dest: dir })
+    setDestTick((n) => n + 1)
+  }
 
   // Tastaturkürzel
   useEffect(() => {
@@ -282,11 +325,11 @@ export function AppShell() {
         setPaletteOpen((o) => !o)
         return
       }
-      if (paletteOpen || downloadFiles || loginOpen) return
-      if (mod && e.key.toLowerCase() === "a" && !isTyping(e.target) && (inCourse || flatMode)) {
+      if (paletteOpen || downloadFiles || loginOpen || onboarding) return
+      if (mod && e.key.toLowerCase() === "a" && !isTyping(e.target) && inFileView) {
         e.preventDefault()
         toggle(visibleIds, !allVisibleSelected)
-      } else if (e.key === "/" && !isTyping(e.target)) {
+      } else if (e.key === "/" && !isTyping(e.target) && inFileView) {
         e.preventDefault()
         filterRef.current?.focus()
       } else if (e.key === "Escape") {
@@ -301,242 +344,345 @@ export function AppShell() {
   })
 
   const syncing = sync !== null
-  const inFileView = inCourse || flatMode
-  const loading = !ready || (!!activeId && !index)
+  const loading = !ready || (!!activeId && !index && !onboarding)
 
-  const stats = (
-    <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard icon={GraduationCap} label="Kurse" value={String(shownCourses.length)} />
-      <StatCard icon={FileStack} label="Dateien" value={String(totals.files)} />
-      <StatCard
-        icon={Sparkles}
-        label="Neu & geändert"
-        value={String(totals.fresh)}
-        accent={totals.fresh > 0}
-        onClick={totals.fresh > 0 ? () => showView("new") : undefined}
-      />
-      <StatCard icon={HardDrive} label="Gesamtgröße" value={formatBytes(totals.size)} />
-    </div>
+  const refreshButton = (
+    <Button className={btn} disabled={!activeId || syncing} onClick={() => activeId && void runSync(activeId)}>
+      {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+      {syncing ? "Indexiere…" : "Aktualisieren"}
+    </Button>
   )
+  const searchButton = (
+    <Button variant="outline" className={cn(btn, "text-muted-foreground")} onClick={() => setPaletteOpen(true)}>
+      <Search /> Suchen
+      <Kbd className="gap-0.5">
+        <CommandIcon className="size-3" />K
+      </Kbd>
+    </Button>
+  )
+  const headerActions = (
+    <>
+      {searchButton}
+      {refreshButton}
+    </>
+  )
+  const staleSubtitle = index ? `Stand: ${formatRelative(index.syncedAt)}` : undefined
+
+  function renderFileView() {
+    const title = inCourse ? null : route === "new" ? "Neu seit Download" : "Alle Dateien"
+    return (
+      <div className="flex flex-col gap-4">
+        {course ? (
+          <>
+            <nav aria-label="Pfad" className="text-[13px] font-semibold">
+              <button className="text-primary hover:underline" onClick={() => openCourse(null)}>
+                Kurse
+              </button>
+              <span className="text-muted-foreground"> / {course.fullname}</span>
+            </nav>
+            <header className="flex flex-wrap items-start justify-between gap-5">
+              <div className="flex min-w-0 flex-[1_1_420px] items-start gap-4">
+                <CourseBadge course={course} className="size-14 rounded-2xl text-lg" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <h1 className="min-w-0 truncate text-[28px] font-extrabold leading-tight tracking-tight">{course.fullname}</h1>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-10 rounded-[10px]"
+                      aria-label={prefs.favs.has(course.id) ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+                      aria-pressed={prefs.favs.has(course.id)}
+                      onClick={() => prefs.toggleFav(course.id)}
+                    >
+                      <Star className={cn("size-5", prefs.favs.has(course.id) && "fill-amber-500 text-amber-500")} />
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                    <span className="text-muted-foreground">
+                      {info.get(course.id)?.files ?? 0} Dateien in {course.sections.length} Abschnitten · {formatBytes(info.get(course.id)?.size ?? 0)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={pickCourseDest}
+                      className="inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-lg border border-dashed border-input bg-card px-2.5 text-[13px] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <FolderOpen className="size-[15px] shrink-0" />
+                      <span className="truncate">{courseDest ?? "Zielordner wählen"}</span>
+                    </button>
+                  </div>
+                  {(info.get(course.id)?.files ?? 0) > 0 && (
+                    <div className="flex max-w-md items-center gap-3">
+                      <Progress value={(((info.get(course.id)?.files ?? 0) - (info.get(course.id)?.newCount ?? 0)) / (info.get(course.id)?.files ?? 1)) * 100} className="flex-1" />
+                      <span className="whitespace-nowrap text-[13px] font-semibold">
+                        {(info.get(course.id)?.files ?? 0) - (info.get(course.id)?.newCount ?? 0)} von {info.get(course.id)?.files ?? 0} geladen
+                      </span>
+                    </div>
+                  )}
+                  {course.error && <p className="text-sm font-medium text-destructive">{course.error}</p>}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {courseDest && (
+                  <Button variant="outline" className={btn} onClick={() => void api.openFolder(courseDest)}>
+                    Im Finder öffnen
+                  </Button>
+                )}
+                {courseNewFiles.length > 0 && (
+                  <Button className={btn} onClick={() => askDownload(courseNewFiles)}>
+                    <ArrowDownToLine /> {courseNewFiles.length} Neues laden
+                  </Button>
+                )}
+              </div>
+            </header>
+          </>
+        ) : (
+          <PageHeader
+            title={title}
+            subtitle={[`${visible.length} ${visible.length === 1 ? "Datei" : "Dateien"}`, staleSubtitle].filter(Boolean).join(" · ")}
+            actions={
+              <>
+                {route === "new" && freshTotal > 0 && (
+                  <Button variant="outline" className={btn} onClick={() => askDownload(shownFiles.filter((f) => f.status !== "synced"))}>
+                    <ArrowDownToLine /> Alles Neue laden
+                  </Button>
+                )}
+                {headerActions}
+              </>
+            }
+          />
+        )}
+
+        <FilterBar
+          inputRef={filterRef}
+          query={query}
+          onQuery={setQuery}
+          placeholder={inCourse ? "In diesem Kurs suchen" : "Dateien filtern"}
+          kinds={kinds}
+          availableKinds={availableKinds}
+          onKinds={setKinds}
+          onlyNew={newOnly}
+          onlyNewLocked={route === "new"}
+          onOnlyNew={setOnlyNewFilter}
+          sort={sort}
+          onSort={setSort}
+        />
+
+        {groups.length > 0 ? (
+          <>
+            <div className="-mb-1 flex items-center justify-between text-[13px] text-muted-foreground">
+              <span>
+                {visible.length} {visible.length === 1 ? "Datei" : "Dateien"} · {formatBytes(visible.reduce((s, f) => s + f.size, 0))}
+              </span>
+              <button className="font-semibold text-primary hover:underline" onClick={() => toggle(visibleIds, !allVisibleSelected)}>
+                {allVisibleSelected ? "Auswahl aufheben" : `Alle ${visibleIds.length} auswählen`}
+              </button>
+            </div>
+            <FileList groups={groups} selected={selected} showCourse={!course} onToggle={toggle} onPreview={preview} onDownload={(f) => askDownload([f])} />
+          </>
+        ) : route === "new" && !query && !kinds.length ? (
+          <StateCard icon={Sparkles} tone="success" title="Alles ist aktuell" text={`In deinen ${shownCourses.length} Kursen gibt es nichts Neues.${index ? ` Zuletzt geprüft ${formatRelative(index.syncedAt)}.` : ""}`}>
+            <Button variant="outline" className={btn} onClick={() => showView("files")}>
+              Zu allen Dateien
+            </Button>
+          </StateCard>
+        ) : (
+          <StateCard
+            icon={FileStack}
+            title="Keine Dateien gefunden"
+            text={course?.error ?? "Passe Suche oder Filter an, oder aktualisiere den Index."}
+          >
+            {(query || kinds.length > 0 || onlyNewFilter) && (
+              <Button variant="outline" className={btn} onClick={resetFilters}>
+                Filter zurücksetzen
+              </Button>
+            )}
+          </StateCard>
+        )}
+      </div>
+    )
+  }
+
+  function renderPage() {
+    if (loading) {
+      return (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-36 rounded-[18px]" />
+          ))}
+        </div>
+      )
+    }
+    if (route === "downloads") return <DownloadsPage />
+    if (route === "settings") {
+      return (
+        <SettingsPage
+          accounts={accounts}
+          active={active}
+          courses={index?.courses ?? []}
+          favs={prefs.favs}
+          hidden={prefs.hidden}
+          syncedAt={index?.syncedAt ?? null}
+          onToggleFav={prefs.toggleFav}
+          onToggleHidden={prefs.toggleHidden}
+          onSelectAccount={(id) => id !== activeId && void selectAccount(id)}
+          onAddAccount={() => setOnboarding(true)}
+          onRemoveAccount={removeAccount}
+          onSync={() => activeId && void runSync(activeId)}
+        />
+      )
+    }
+    if (!index) {
+      return (
+        <StateCard
+          icon={syncError ? RefreshCw : FileStack}
+          tone={syncError ? "danger" : "neutral"}
+          title={syncError ? "Moodle ist gerade nicht erreichbar" : "Noch kein Konto verbunden"}
+          text={syncError ?? "Verbinde dein Moodle, um Kurse zu indexieren."}
+        >
+          {syncError && activeId ? (
+            <Button className={btn} onClick={() => void runSync(activeId)}>
+              Erneut versuchen
+            </Button>
+          ) : (
+            <Button className={btn} onClick={() => setOnboarding(true)}>
+              Moodle verbinden
+            </Button>
+          )}
+        </StateCard>
+      )
+    }
+    if (inFileView) return renderFileView()
+    if (route === "home") {
+      return (
+        <HomePage
+          account={active}
+          syncedAt={index.syncedAt}
+          syncing={syncing}
+          syncError={syncError}
+          courses={shownCourses}
+          info={info}
+          files={shownFiles}
+          fileMap={fileMap}
+          history={history}
+          onSearch={() => setPaletteOpen(true)}
+          onSync={() => activeId && void runSync(activeId)}
+          onDownload={askDownload}
+          onOpenCourse={openCourse}
+          onShowNew={() => showView("new")}
+          onShowCourses={() => showView("courses")}
+          onShowDownloads={() => showView("downloads")}
+          onShowFiles={() => showView("files")}
+        />
+      )
+    }
+    // Kurse / Favoriten
+    const favOnly = route === "favorites"
+    const list = favOnly ? shownCourses.filter((c) => prefs.favs.has(c.id)) : shownCourses
+    const hiddenList = favOnly ? [] : hiddenCourses
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader
+          title={favOnly ? "Favoriten" : "Kurse"}
+          subtitle={[`${list.length} ${list.length === 1 ? "Kurs" : "Kurse"}`, staleSubtitle].filter(Boolean).join(" · ")}
+          actions={headerActions}
+        />
+        {list.length + hiddenList.length > 0 ? (
+          <CourseGrid
+            courses={list}
+            hiddenCourses={hiddenList}
+            info={info}
+            selected={selected}
+            favs={prefs.favs}
+            onOpen={openCourse}
+            onToggle={toggle}
+            onToggleFav={prefs.toggleFav}
+            onToggleHidden={prefs.toggleHidden}
+          />
+        ) : favOnly ? (
+          <StateCard icon={Star} title="Noch keine Favoriten" text="Markiere Kurse mit dem Stern, dann findest du sie hier auf einen Blick.">
+            <Button variant="outline" className={btn} onClick={() => showView("courses")}>
+              Zu allen Kursen
+            </Button>
+          </StateCard>
+        ) : (
+          <StateCard icon={FileStack} title="Keine Kurse" text="Auf diesem Konto sind keine Kurse eingeschrieben." />
+        )}
+      </div>
+    )
+  }
+
+  if (onboarding) {
+    return (
+      <div className="flex h-svh flex-col bg-app px-4 pb-4 pt-9">
+        <div data-tauri-drag-region className="fixed inset-x-0 top-0 z-50 h-9" />
+        <Onboarding
+          sync={sync}
+          onCancel={accounts.length > 0 ? () => setOnboarding(false) : undefined}
+          onLoggedIn={async (account) => {
+            setAccounts((prev) => [...prev.filter((a) => a.id !== account.id), account])
+            await selectAccount(account.id)
+            setOnboarding(false)
+            toast.success(`Mit ${account.siteName || account.siteUrl} verbunden`)
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
-    <SidebarProvider className="h-svh">
+    <div className="flex h-svh gap-4 bg-app px-4 pb-4 pt-9">
       <div data-tauri-drag-region className="fixed inset-x-0 top-0 z-50 h-9" />
       <AppSidebar
         accounts={accounts}
         active={active}
         demo={demo}
         view={navView}
-        courseCount={shownCourses.length}
-        fileCount={totals.files}
-        newCount={totals.fresh}
-        favorites={shownCourses.filter((c) => prefs.favs.has(c.id))}
+        newCount={freshTotal}
+        downloadCount={pending}
         onView={showView}
         onSelectAccount={(id) => id !== activeId && void selectAccount(id)}
-        onAddAccount={() => {
-          setLoginPrefill(undefined)
-          setLoginOpen(true)
-        }}
+        onAddAccount={() => setOnboarding(true)}
         onRemoveAccount={removeAccount}
-        onOpenCourse={openCourse}
       />
 
-      <SidebarInset className="min-w-0 overflow-hidden bg-gradient-to-b from-primary/[0.04] to-transparent">
-        <header className="flex shrink-0 flex-col gap-3 border-b bg-background/70 px-6 pb-3 pt-12 backdrop-blur">
-          <div className="flex items-center gap-3">
-            <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
-            <Breadcrumb className="min-w-0 flex-1">
-              <BreadcrumbList>
-                <BreadcrumbItem>
-                  {course ? (
-                    <BreadcrumbLink render={<button onClick={() => openCourse(null)} />}>Kurse</BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{onlyNew ? "Neu seit Download" : tab === "files" ? "Alle Dateien" : "Kurse"}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-                {course && (
-                  <>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem className="min-w-0">
-                      <BreadcrumbPage className="truncate">{course.fullname}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </>
-                )}
-              </BreadcrumbList>
-            </Breadcrumb>
-            <Button variant="outline" className="w-56 justify-start text-muted-foreground" onClick={() => setPaletteOpen(true)}>
-              <Search /> Suchen…
-              <Kbd className="ml-auto gap-0.5">
-                <CommandIcon className="size-3" />K
-              </Kbd>
-            </Button>
-            <Button variant="outline" disabled={!activeId || syncing} onClick={() => activeId && void runSync(activeId)}>
-              {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              {syncing ? "Indexiere…" : "Aktualisieren"}
-            </Button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!inCourse && (
-              <Tabs
-                value={tab}
-                onValueChange={(v) => {
-                  setTab(v as Tab)
-                  setOnlyNew(false)
-                }}
-              >
-                <TabsList>
-                  <TabsTrigger value="courses">Kurse</TabsTrigger>
-                  <TabsTrigger value="files">Alle Dateien</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            )}
-            <div className="relative w-56">
-              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={filterRef}
-                className="select-text pl-8 pr-8"
-                placeholder={inCourse ? "In diesem Kurs filtern…" : "Dateien filtern…"}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              {query ? (
-                <button className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground" onClick={() => setQuery("")}>
-                  <X className="size-4" />
-                </button>
-              ) : (
-                <Kbd className="absolute right-2 top-1/2 -translate-y-1/2">/</Kbd>
-              )}
-            </div>
-            <ToggleGroup
-              multiple
-              value={kinds}
-              onValueChange={(v) => setKinds(v as FileKind[])}
-              variant="outline"
-              size="sm"
-              className="flex-wrap"
-            >
-              {(Object.keys(KIND_LABELS) as FileKind[]).map((k) => (
-                <ToggleGroupItem key={k} value={k}>
-                  {KIND_LABELS[k]}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            {inFileView && (
-              <>
-                <button
-                  onClick={() => setOnlyNew((v) => !v)}
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors",
-                    onlyNew ? "border-primary bg-primary/10 text-primary" : "hover:bg-muted",
-                  )}
-                >
-                  <Sparkles className="size-3.5" /> Nur Neues
-                </button>
-                <Select value={sort} onValueChange={(v) => setSort(v as SortKey)} items={SORT_LABELS}>
-                  <SelectTrigger size="sm" className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-                      <SelectItem key={k} value={k}>
-                        {SORT_LABELS[k]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
-            <span className="ml-auto flex items-center gap-3">
-              {index && <span>Stand: {formatRelative(index.syncedAt)}</span>}
-              {course && courseNewIds.length > 0 && (
-                <Button
-                  size="sm"
-                  onClick={() => setDownloadFiles(courseNewIds.map((id) => fileMap.get(id)!).filter(Boolean))}
-                >
-                  <ArrowDownToLine /> {courseNewIds.length} Neues laden
-                </Button>
-              )}
-              {inFileView && visibleIds.length > 0 && (
-                <button className="text-primary hover:underline" onClick={() => toggle(visibleIds, !allVisibleSelected)}>
-                  {allVisibleSelected ? "Auswahl aufheben" : `Alle ${visibleIds.length} auswählen`}
-                </button>
-              )}
-            </span>
-          </div>
-
-          {syncing && (
-            <div className="flex items-center gap-3">
-              <Progress value={sync.total ? (sync.done / sync.total) * 100 : null} className="flex-1" />
-              <span className="truncate text-xs text-muted-foreground">
-                {sync.total ? `${sync.done}/${sync.total}` : "Kurse laden"} {sync.course && `· ${sync.course}`}
+      <main ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto rounded-[20px] bg-background">
+        <div className="flex min-h-full flex-col gap-5 px-8 pt-7">
+          {syncing && index && (
+            <Card className="flex items-center gap-4 px-5 py-3.5" role="status">
+              <Loader2 className="size-5 shrink-0 animate-spin text-primary" />
+              <span className="truncate text-sm font-bold">
+                Kurse werden eingelesen{sync.total ? ` … Kurs ${Math.min(sync.done + 1, sync.total)} von ${sync.total}` : " …"}
+                {sync.course && <span className="font-normal text-muted-foreground"> · {sync.course}</span>}
               </span>
-            </div>
-          )}
-        </header>
-
-        <div className="relative min-h-0 flex-1">
-          {loading ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-4 p-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-32 rounded-2xl" />
-              ))}
-            </div>
-          ) : !index ? (
-            <EmptyState title="Noch kein Konto verbunden" text="Verbinde dein Moodle, um Kurse zu indexieren." />
-          ) : inFileView ? (
-            groups.length ? (
-              <FileList groups={groups} selected={selected} showCourse={!course} onToggle={toggle} onPreview={preview} />
-            ) : (
-              <EmptyState
-                title={onlyNew ? "Alles auf dem neuesten Stand" : "Keine Dateien gefunden"}
-                text={course?.error ?? (onlyNew ? "Es gibt nichts Neues oder Geändertes." : "Passe Suche oder Filter an – oder aktualisiere den Index.")}
-              />
-            )
-          ) : shownCourses.length + hiddenCourses.length ? (
-            <CourseGrid
-              courses={shownCourses}
-              hiddenCourses={hiddenCourses}
-              info={info}
-              selected={selected}
-              favs={prefs.favs}
-              header={stats}
-              onOpen={openCourse}
-              onToggle={toggle}
-              onToggleFav={prefs.toggleFav}
-              onToggleHidden={prefs.toggleHidden}
-            />
-          ) : (
-            <EmptyState title="Keine Kurse" text="Auf diesem Konto sind keine Kurse eingeschrieben." />
+              <Progress value={sync.total ? (sync.done / sync.total) * 100 : null} className="ml-auto max-w-60 flex-1" />
+            </Card>
           )}
 
-          {selected.size > 0 && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
-              <div className="pointer-events-auto flex items-center gap-4 rounded-2xl border bg-popover/90 py-2 pl-5 pr-2 shadow-xl backdrop-blur">
-                <span className="text-sm">
-                  <b>{selected.size}</b> {selected.size === 1 ? "Datei" : "Dateien"} · {formatBytes(selectedSize)}
+          {renderPage()}
+
+          <div className="mt-auto flex flex-col pb-7">
+            {selected.size > 0 && (
+              <div className="sticky bottom-4 z-10 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-slate-900 py-3 pl-[22px] pr-3 text-white shadow-[0_12px_32px_rgba(17,24,39,0.25)] dark:border dark:bg-card dark:text-foreground">
+                <span className="min-w-48 flex-1 text-[15px] font-bold">
+                  {selected.size} {selected.size === 1 ? "Datei" : "Dateien"} ausgewählt · {formatBytes(selectedSize)}
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
-                  Leeren <Kbd>esc</Kbd>
+                <Button variant="ghost" className="h-11 rounded-xl px-3.5 font-semibold text-slate-300 hover:bg-white/10 hover:text-white dark:text-muted-foreground" onClick={() => setSelected(new Set())}>
+                  Auswahl aufheben <Kbd>esc</Kbd>
                 </Button>
-                <Button size="lg" onClick={() => setDownloadFiles(selectedFiles)}>
+                <Button className={btn} onClick={() => askDownload(selectedFiles)}>
                   <Download /> Herunterladen
                 </Button>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </SidebarInset>
+      </main>
 
       <LoginDialog
         key={loginPrefill?.site ?? "new"}
         open={loginOpen}
         onOpenChange={setLoginOpen}
-        dismissible={accounts.length > 0}
+        dismissible
         initial={loginPrefill}
         onLoggedIn={(account) => {
           setAccounts((prev) => [...prev.filter((a) => a.id !== account.id), account])
@@ -551,11 +697,12 @@ export function AppShell() {
         <DownloadDialog
           files={downloadFiles}
           accountId={activeId}
-          onClose={() => {
-            setDownloadFiles(null)
-            refreshHistory()
+          onClose={() => setDownloadFiles(null)}
+          onQueued={() => {
+            setSelected(new Set())
+            setDestTick((n) => n + 1)
+            toast.success("Download gestartet", { action: { label: "Anzeigen", onClick: () => showView("downloads") } })
           }}
-          onFinished={() => setSelected(new Set())}
         />
       )}
 
@@ -571,59 +718,13 @@ export function AppShell() {
         }}
         actions={{
           sync: () => activeId && void runSync(activeId),
-          addAccount: () => {
-            setLoginPrefill(undefined)
-            setLoginOpen(true)
-          },
+          addAccount: () => setOnboarding(true),
           toggleTheme: () => setTheme(resolvedTheme === "dark" ? "light" : "dark"),
           showNew: () => showView("new"),
+          showDownloads: () => showView("downloads"),
+          showSettings: () => showView("settings"),
         }}
       />
-    </SidebarProvider>
-  )
-}
-
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  accent,
-  onClick,
-}: {
-  icon: typeof FileStack
-  label: string
-  value: string
-  accent?: boolean
-  onClick?: () => void
-}) {
-  const Tag = onClick ? "button" : "div"
-  return (
-    <Tag
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-xs",
-        onClick && "transition-all hover:-translate-y-0.5 hover:shadow-md",
-        accent && "border-primary/30 bg-primary/5",
-      )}
-    >
-      <span className={cn("flex size-9 items-center justify-center rounded-xl bg-muted text-muted-foreground", accent && "bg-primary/15 text-primary")}>
-        <Icon className="size-4.5" />
-      </span>
-      <span>
-        <span className="block text-xl font-semibold tabular-nums leading-tight">{value}</span>
-        <span className="block text-xs text-muted-foreground">{label}</span>
-      </span>
-    </Tag>
-  )
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <Empty className="h-full">
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{text}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    </div>
   )
 }

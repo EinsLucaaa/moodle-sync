@@ -1,4 +1,4 @@
-import { FileStack, GraduationCap, Moon, Plus, RefreshCw, Sparkles } from "lucide-react"
+import { Download, FileStack, GraduationCap, Moon, Plus, RefreshCw, SlidersHorizontal, Sparkles } from "lucide-react"
 import { useState } from "react"
 import { FileIcon } from "@/components/file-icon"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command"
@@ -11,6 +11,8 @@ export interface PaletteActions {
   addAccount: () => void
   toggleTheme: () => void
   showNew: () => void
+  showDownloads: () => void
+  showSettings: () => void
 }
 
 export function CommandPalette({
@@ -87,6 +89,12 @@ export function CommandPalette({
                 </CommandItem>
                 <CommandItem value="action-new" onSelect={run(actions.showNew)}>
                   <Sparkles /> Neue &amp; geänderte Dateien anzeigen
+                </CommandItem>
+                <CommandItem value="action-downloads" onSelect={run(actions.showDownloads)}>
+                  <Download /> Downloads anzeigen
+                </CommandItem>
+                <CommandItem value="action-settings" onSelect={run(actions.showSettings)}>
+                  <SlidersHorizontal /> Einstellungen öffnen
                 </CommandItem>
                 <CommandItem value="action-add" onSelect={run(actions.addAccount)}>
                   <Plus /> Konto hinzufügen

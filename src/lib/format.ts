@@ -136,3 +136,38 @@ export function sortFiles(files: FlatFile[], sort: SortKey): FlatFile[] {
   if (sort === "size") copy.sort((a, b) => b.size - a.size)
   return copy
 }
+
+/** Kürzel für Kurs-Kacheln, z. B. "Analysis I" → "AN", "Theoretische Informatik" → "TI". */
+export function courseAbbr(c: { fullname: string; shortname: string }): string {
+  const words = c.fullname.split(/[\s\-–:/]+/).filter((w) => /^\p{L}/u.test(w) && w.length > 2)
+  const letters = words.length >= 2 ? words[0][0] + words[1][0] : (words[0] ?? c.shortname ?? "?").slice(0, 2)
+  return letters.toUpperCase()
+}
+
+/** Feste Farbpaare (hell/dunkel über Tailwind) für Kurs-Kacheln, stabil pro Kurs-ID. */
+const TONES = [
+  "bg-blue-500/12 text-blue-700 dark:text-blue-300",
+  "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  "bg-orange-500/12 text-orange-700 dark:text-orange-300",
+  "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+  "bg-pink-500/12 text-pink-700 dark:text-pink-300",
+  "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
+]
+export const courseTone = (id: number) => TONES[Math.abs(id) % TONES.length]
+
+export function formatDay(ms: number): string {
+  const d = new Date(ms)
+  const today = new Date()
+  const yesterday = new Date(Date.now() - 86400000)
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+  if (same(d, today)) return "Heute"
+  if (same(d, yesterday)) return "Gestern"
+  return d.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" })
+}
+
+export const formatTime = (ms: number) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+
+export function formatShortDate(seconds: number): string {
+  if (!seconds) return ""
+  return new Date(seconds * 1000).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })
+}

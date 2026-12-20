@@ -48,11 +48,11 @@ export function LoginDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => (dismissible || o) && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="rounded-[20px] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Moodle verbinden</DialogTitle>
+          <DialogTitle className="text-xl font-extrabold">{initial ? "Bitte melde dich erneut an" : "Moodle verbinden"}</DialogTitle>
           <DialogDescription>
-            {initial ? "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an. " : ""}Melde dich mit deinen normalen Moodle-Zugangsdaten an. Dein Passwort wird nicht gespeichert, nur ein
+            {initial ? "Deine Moodle-Sitzung ist abgelaufen. Deine Dateien und Einstellungen bleiben erhalten. " : ""}Melde dich mit deinen normalen Moodle-Zugangsdaten an. Dein Passwort wird nicht gespeichert, nur ein
             Zugriffstoken auf diesem Gerät.
           </DialogDescription>
         </DialogHeader>
@@ -70,7 +70,7 @@ export function LoginDialog({
             <Input id="pass" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus={!!initial} required />
           </div>
           {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-          <Button type="submit" size="lg" disabled={busy}>
+          <Button type="submit" className="h-11 gap-2 rounded-xl font-semibold" disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
             {busy ? "Verbinde…" : "Anmelden"}
           </Button>
