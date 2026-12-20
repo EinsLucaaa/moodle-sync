@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
 import { useDownloads } from "@/lib/downloads"
-import { formatBytes } from "@/lib/format"
+import { courseCount, fileCount, formatBytes } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { downloadPrefs } from "@/lib/prefs"
 import type { FlatFile } from "@/lib/types"
 
@@ -36,7 +37,7 @@ export function DownloadDialog({
   const [sectionFolder, setSectionFolder] = useState(initial.prefs.sectionFolder)
 
   const totalSize = useMemo(() => files.reduce((s, f) => s + f.size, 0), [files])
-  const label = courseIds.length === 1 ? files[0].courseName : `${courseIds.length} Kurse`
+  const label = courseIds.length === 1 ? files[0].courseName : courseCount(courseIds.length)
 
   async function pick() {
     const dir = await api.pickFolder()
@@ -55,52 +56,51 @@ export function DownloadDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="rounded-[20px] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-xl font-extrabold">Dateien herunterladen</DialogTitle>
+          <DialogTitle className="text-xl font-extrabold">{t("Dateien herunterladen")}</DialogTitle>
           <DialogDescription>
-            {files.length} {files.length === 1 ? "Datei" : "Dateien"} · {formatBytes(totalSize)} · {label}
+            {fileCount(files.length)} · {formatBytes(totalSize)} · {label}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label>Zielordner</Label>
+            <Label>{t("Zielordner")}</Label>
             <button
               onClick={pick}
               className="flex min-h-12 items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-left text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-              <span className="truncate font-medium">{dest ?? "Ordner auswählen…"}</span>
+              <span className="truncate font-medium">{dest ?? t("Ordner auswählen…")}</span>
             </button>
             {courseIds.length === 1 && (
               <p className="text-xs text-muted-foreground">
-                {initial.remembered ? "Gemerkter Ordner für diesen Kurs. " : "Wird für diesen Kurs gemerkt. "}
-                Beim nächsten Mal ist er schon vorausgewählt.
+                {initial.remembered ? t("Gemerkter Ordner für diesen Kurs.") : t("Wird für diesen Kurs gemerkt.")} {t("Beim nächsten Mal ist er schon vorausgewählt.")}
               </p>
             )}
           </div>
           <div className="flex flex-col gap-2.5">
             <Label className="cursor-pointer gap-2.5">
-              <Checkbox checked={courseFolder} onCheckedChange={setCourseFolder} /> Ordner pro Kurs anlegen
+              <Checkbox checked={courseFolder} onCheckedChange={setCourseFolder} /> {t("Ordner pro Kurs anlegen")}
             </Label>
             <Label className="cursor-pointer gap-2.5">
-              <Checkbox checked={sectionFolder} onCheckedChange={setSectionFolder} /> Unterordner pro Abschnitt
+              <Checkbox checked={sectionFolder} onCheckedChange={setSectionFolder} /> {t("Unterordner pro Abschnitt")}
             </Label>
-            <p className="text-xs text-muted-foreground">Vorhandene Dateien gleicher Größe werden übersprungen, geänderte Dateien ersetzt.</p>
+            <p className="text-xs text-muted-foreground">{t("Vorhandene Dateien gleicher Größe werden übersprungen, geänderte Dateien ersetzt.")}</p>
           </div>
           {totalSize > LARGE_BYTES && (
             <Alert>
               <TriangleAlert />
-              <AlertDescription>Das sind {formatBytes(totalSize)}. Der Download kann dauern und braucht entsprechend Speicherplatz.</AlertDescription>
+              <AlertDescription>{t("Das sind {size}. Der Download kann dauern und braucht entsprechend Speicherplatz.", { size: formatBytes(totalSize) })}</AlertDescription>
             </Alert>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="ghost" className="h-11 rounded-xl px-4" onClick={onClose}>
-            Abbrechen
+            {t("Abbrechen")}
           </Button>
           <Button className="h-11 gap-2 rounded-xl px-4 font-semibold" onClick={start} disabled={!dest}>
-            <Download /> Herunterladen
+            <Download /> {t("Herunterladen")}
           </Button>
         </DialogFooter>
       </DialogContent>

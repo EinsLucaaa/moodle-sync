@@ -101,3 +101,10 @@ export interface FileProgress {
   total: number
   error?: string | null
 }
+
+export interface ExportSummary {
+  merged: number
+  pdfs: number
+  copied: number
+  fallback: number
+}

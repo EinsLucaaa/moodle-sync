@@ -1,9 +1,12 @@
-import { AlertTriangle, Check, FolderOpen, Loader2 } from "lucide-react"
+import { AlertTriangle, Check, FileStack, FolderOpen, Loader2 } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 import { btn, Card, PageHeader, Pill, SectionLabel } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import { failedFiles, useDownloads, type DownloadJob, type LogEntry } from "@/lib/downloads"
-import { courseAbbr, courseTone, formatBytes, formatDay, formatTime } from "@/lib/format"
+import { courseAbbr, courseTone, fileCount, formatBytes, formatDay, formatTime } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { cn } from "cn"
 
 const FINISHED = ["done", "skipped", "error", "cancelled"]
@@ -22,7 +25,27 @@ function jobBadge(job: DownloadJob) {
   )
 }
 
+async function exportForNotebook(setBusy: (b: boolean) => void) {
+  const source = await api.pickFolder(t("Ordner mit deinen heruntergeladenen Kursen"))
+  if (!source) return
+  const out = await api.pickFolder(t("Zielordner für den Export"))
+  if (!out) return
+  setBusy(true)
+  try {
+    const r = await api.exportNotebook(source, out)
+    toast.success(t("{merged} PDFs zusammengeführt", { merged: r.merged }), {
+      description: t("{pdfs} PDFs gebündelt, {copied} weitere Dateien kopiert.", { pdfs: r.pdfs, copied: r.copied }),
+      action: { label: t("Ordner öffnen"), onClick: () => void api.openFolder(out) },
+    })
+  } catch (e) {
+    toast.error(t("Export fehlgeschlagen"), { description: String(e) })
+  } finally {
+    setBusy(false)
+  }
+}
+
 export function DownloadsPage() {
+  const [exporting, setExporting] = useState(false)
   const { jobs, log, cancelRunning, removeQueued, retryFailed, dismiss, clearLog } = useDownloads()
   const running = jobs.find((j) => j.state === "running")
   const queued = jobs.filter((j) => j.state === "queued")
@@ -42,44 +65,50 @@ export function DownloadsPage() {
   return (
     <div className="flex flex-col gap-[22px]">
       <PageHeader
-        title="Downloads"
-        subtitle="Läuft im Hintergrund, du kannst die App währenddessen weiter benutzen."
+        title={t("Downloads")}
+        subtitle={t("Läuft im Hintergrund, du kannst die App währenddessen weiter benutzen.")}
         actions={
-          <Button variant="outline" className={btn} disabled={log.length === 0} onClick={clearLog}>
-            Verlauf leeren
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className={btn} disabled={exporting} onClick={() => void exportForNotebook(setExporting)} title={t("Führt die PDFs pro Abschnitt zusammen, z. B. für NotebookLM")}>
+              {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileStack className="size-4" />}
+              {t("Für NotebookLM exportieren")}
+            </Button>
+            <Button variant="outline" className={btn} disabled={log.length === 0} onClick={clearLog}>
+              {t("Verlauf leeren")}
+            </Button>
+          </div>
         }
       />
 
       {running && (
         <section className="flex flex-col gap-3">
-          <SectionLabel>Läuft gerade</SectionLabel>
+          <SectionLabel>{t("Läuft gerade")}</SectionLabel>
           <Card className="flex flex-col gap-4 px-6 py-[22px]">
             <div className="flex flex-wrap items-center gap-4">
               {jobBadge(running)}
               <div className="min-w-0 flex-[1_1_240px]">
                 <p className="truncate text-[17px] font-extrabold">
-                  {running.label} · {running.files.length} {running.files.length === 1 ? "Datei" : "Dateien"}
+                  {running.label} · {fileCount(running.files.length)}
                 </p>
                 <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                  nach {running.dest}
-                  {running.sectionFolder && " · mit Abschnittsordnern"}
+                  {t("nach {dest}", { dest: running.dest })}
+                  {running.sectionFolder && ` · ${t("mit Abschnittsordnern")}`}
                 </p>
               </div>
               <Button variant="outline" className={cn(btn, "border-destructive/30 text-destructive hover:text-destructive")} onClick={cancelRunning}>
-                Abbrechen
+                {t("Abbrechen")}
               </Button>
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex justify-between text-[13px] font-semibold">
                 <span>
-                  {formatBytes(received)} von {formatBytes(total)}
+                  {t("{received} von {total}", { received: formatBytes(received), total: formatBytes(total) })}
                 </span>
                 <span className="text-muted-foreground">
-                  {finished} / {running.files.length} Dateien · {percent} %
+                  {t("{done} / {total} Dateien", { done: finished, total: running.files.length })} · {percent} %
                 </span>
               </div>
-              <div role="progressbar" aria-label="Gesamtfortschritt" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-muted">
+              <div role="progressbar" aria-label={t("Gesamtfortschritt")} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
               </div>
             </div>
@@ -91,17 +120,17 @@ export function DownloadsPage() {
                 return (
                   <li key={f.id} className="flex items-center gap-2.5 rounded-xl bg-muted/60 px-3 py-2.5" title={p?.error ?? undefined}>
                     {state === "done" || state === "skipped" ? (
-                      <span role="img" aria-label="fertig" className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                      <span role="img" aria-label={t("fertig")} className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
                         <Check className="size-3.5" strokeWidth={3} />
                       </span>
                     ) : state === "error" ? (
-                      <span role="img" aria-label="Fehler" className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-destructive text-white">
+                      <span role="img" aria-label={t("Fehler")} className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-destructive text-white">
                         <AlertTriangle className="size-3" />
                       </span>
                     ) : p ? (
-                      <Loader2 role="img" aria-label="lädt" className="size-[22px] shrink-0 animate-spin text-primary" />
+                      <Loader2 role="img" aria-label={t("lädt")} className="size-[22px] shrink-0 animate-spin text-primary" />
                     ) : (
-                      <span role="img" aria-label="wartet" className="size-[22px] shrink-0 rounded-full border-2 border-dashed border-input" />
+                      <span role="img" aria-label={t("wartet")} className="size-[22px] shrink-0 rounded-full border-2 border-dashed border-input" />
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold">{f.name}</p>
@@ -112,7 +141,7 @@ export function DownloadsPage() {
                         />
                       </div>
                     </div>
-                    <span className="w-14 text-right text-xs text-muted-foreground">{f.isLink ? "Link" : formatBytes(f.size)}</span>
+                    <span className="w-14 text-right text-xs text-muted-foreground">{f.isLink ? t("Link") : formatBytes(f.size)}</span>
                   </li>
                 )
               })}
@@ -125,19 +154,19 @@ export function DownloadsPage() {
         <div className="flex flex-wrap gap-4">
           {queued.length > 0 && (
             <section className="flex min-w-[min(100%,340px)] flex-[1_1_340px] flex-col gap-3">
-              <SectionLabel>Warteschlange</SectionLabel>
+              <SectionLabel>{t("Warteschlange")}</SectionLabel>
               {queued.map((j) => (
                 <Card key={j.id} className="flex items-center gap-3.5 px-[18px] py-4">
                   {jobBadge(j)}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-bold">{j.label}</p>
                     <p className="mt-0.5 text-[13px] text-muted-foreground">
-                      {j.files.length} {j.files.length === 1 ? "Datei" : "Dateien"} · {formatBytes(j.files.reduce((s, f) => s + f.size, 0))}
+                      {fileCount(j.files.length)} · {formatBytes(j.files.reduce((s, f) => s + f.size, 0))}
                     </p>
                   </div>
-                  <Pill tone="neutral">Wartet</Pill>
+                  <Pill tone="neutral">{t("Wartet")}</Pill>
                   <Button variant="ghost" className="h-10 rounded-xl px-3 text-muted-foreground" onClick={() => removeQueued(j.id)}>
-                    Entfernen
+                    {t("Entfernen")}
                   </Button>
                 </Card>
               ))}
@@ -145,29 +174,29 @@ export function DownloadsPage() {
           )}
           {failed.length > 0 && (
             <section className="flex min-w-[min(100%,340px)] flex-[1_1_340px] flex-col gap-3">
-              <SectionLabel>Fehlgeschlagen</SectionLabel>
+              <SectionLabel>{t("Fehlgeschlagen")}</SectionLabel>
               {failed.map((j) => {
                 const files = failedFiles(j)
                 const first = files[0]
-                const reason = j.error ?? j.progress[first?.id]?.error ?? "Unbekannter Fehler"
+                const reason = j.error ?? j.progress[first?.id]?.error ?? t("Unbekannter Fehler")
                 return (
                   <Card key={j.id} className="flex flex-wrap items-center gap-3.5 border-destructive/30 bg-destructive/5 px-[18px] py-4">
                     <span aria-hidden className="flex size-[42px] shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
                       <AlertTriangle className="size-5" />
                     </span>
                     <div className="min-w-40 flex-[1_1_160px]">
-                      <p className="truncate text-[15px] font-bold">{files.length > 1 ? `${files.length} Dateien` : (first?.name ?? j.label)}</p>
+                      <p className="truncate text-[15px] font-bold">{files.length > 1 ? fileCount(files.length) : (first?.name ?? j.label)}</p>
                       <p className="mt-0.5 truncate text-[13px] text-destructive" title={reason}>
                         {j.label} · {reason}
                       </p>
                     </div>
                     {files.length > 0 && (
                       <Button variant="outline" className={btn} onClick={() => retryFailed(j.id)}>
-                        Erneut versuchen
+                        {t("Erneut versuchen")}
                       </Button>
                     )}
                     <Button variant="ghost" className="h-10 rounded-xl px-3 text-muted-foreground" onClick={() => dismiss(j.id)}>
-                      Schließen
+                      {t("Schließen")}
                     </Button>
                   </Card>
                 )
@@ -178,10 +207,10 @@ export function DownloadsPage() {
       )}
 
       <section className="flex flex-col gap-3">
-        <SectionLabel>Verlauf</SectionLabel>
+        <SectionLabel>{t("Verlauf")}</SectionLabel>
         {log.length === 0 ? (
           <Card className="px-6 py-10 text-center text-sm text-muted-foreground">
-            {running || queued.length ? "Abgeschlossene Downloads erscheinen hier." : "Noch keine Downloads. Wähle in einem Kurs Dateien aus und lade sie herunter."}
+            {running || queued.length ? t("Abgeschlossene Downloads erscheinen hier.") : t("Noch keine Downloads. Wähle in einem Kurs Dateien aus und lade sie herunter.")}
           </Card>
         ) : (
           <Card className="px-[22px] py-1.5">
@@ -194,13 +223,13 @@ export function DownloadsPage() {
                       <span className="w-12 text-[13px] font-semibold text-muted-foreground">{formatTime(h.at)}</span>
                       <span className="min-w-40 flex-[1_1_200px] truncate text-sm font-bold">{h.label}</span>
                       <span className="w-40 text-[13px] text-muted-foreground">
-                        {h.files} {h.files === 1 ? "Datei" : "Dateien"} · {formatBytes(h.bytes)}
+                        {fileCount(h.files)} · {formatBytes(h.bytes)}
                       </span>
                       <span className="min-w-40 flex-[1_1_180px] truncate font-mono text-xs text-muted-foreground" title={h.dest}>
                         {h.dest}
                       </span>
                       <Button variant="outline" className="h-11 rounded-xl px-3.5 font-semibold" onClick={() => void api.openFolder(h.dest)}>
-                        <FolderOpen /> Ordner öffnen
+                        <FolderOpen /> {t("Ordner öffnen")}
                       </Button>
                     </li>
                   ))}

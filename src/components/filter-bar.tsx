@@ -3,7 +3,8 @@ import { Card } from "@/components/page"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Kbd } from "@/components/ui/kbd"
-import { KIND_LABELS, SORT_LABELS } from "@/lib/format"
+import { kindLabels, sortLabels } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import type { FileKind, SortKey } from "@/lib/types"
 import { cn } from "cn"
 
@@ -40,7 +41,7 @@ export function FilterBar({
     <Card className="flex flex-wrap items-center gap-2.5 px-3 py-2.5">
       <label className="flex h-11 min-w-52 flex-[1_1_220px] items-center gap-2 rounded-[10px] bg-muted px-3 text-muted-foreground">
         <Search className="size-[18px] shrink-0" />
-        <span className="sr-only">Dateien durchsuchen</span>
+        <span className="sr-only">{t("Dateien durchsuchen")}</span>
         <input
           ref={inputRef}
           type="search"
@@ -50,21 +51,21 @@ export function FilterBar({
           className="min-w-0 flex-1 select-text border-0 bg-transparent text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
-          <button type="button" aria-label="Suche leeren" onClick={() => onQuery("")}>
+          <button type="button" aria-label={t("Suche leeren")} onClick={() => onQuery("")}>
             <X className="size-4" />
           </button>
         ) : (
           <Kbd>/</Kbd>
         )}
       </label>
-      <div role="group" aria-label="Dateityp" className="flex flex-wrap gap-1.5">
+      <div role="group" aria-label={t("Dateityp")} className="flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-pressed={kinds.length === 0}
           onClick={() => onKinds([])}
           className={cn(chip, kinds.length === 0 ? "border-foreground bg-foreground text-background" : "bg-card text-foreground/80 hover:bg-muted")}
         >
-          Alle
+          {t("Alle")}
         </button>
         {availableKinds.map((k) => {
           const on = kinds.includes(k)
@@ -76,25 +77,25 @@ export function FilterBar({
               onClick={() => onKinds(on ? kinds.filter((x) => x !== k) : [...kinds, k])}
               className={cn(chip, on ? "border-foreground bg-foreground text-background" : "bg-card text-foreground/80 hover:bg-muted")}
             >
-              {KIND_LABELS[k]}
+              {kindLabels()[k]}
             </button>
           )
         })}
       </div>
       <label className={cn("flex h-11 items-center gap-2 px-2 text-[13px] font-semibold", onlyNewLocked ? "opacity-60" : "cursor-pointer")}>
         <Checkbox checked={onlyNew} disabled={onlyNewLocked} onCheckedChange={(v) => onOnlyNew(v)} />
-        Nur Neues
+        {t("Nur Neues")}
       </label>
       <label className="flex items-center gap-2 text-[13px] font-semibold">
-        Sortierung
-        <Select value={sort} onValueChange={(v) => onSort(v as SortKey)} items={SORT_LABELS}>
+        {t("Sortierung")}
+        <Select value={sort} onValueChange={(v) => onSort(v as SortKey)} items={sortLabels()}>
           <SelectTrigger className="h-10 w-48 rounded-[10px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+            {(Object.keys(sortLabels()) as SortKey[]).map((k) => (
               <SelectItem key={k} value={k}>
-                {SORT_LABELS[k]}
+                {sortLabels()[k]}
               </SelectItem>
             ))}
           </SelectContent>

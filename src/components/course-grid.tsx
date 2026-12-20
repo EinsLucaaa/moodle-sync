@@ -4,7 +4,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Pill } from "@/components/page"
-import { courseAbbr, courseTone, formatBytes } from "@/lib/format"
+import { courseAbbr, courseTone, fileCount, formatBytes } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import type { Course } from "@/lib/types"
 import { cn } from "cn"
 
@@ -71,20 +72,20 @@ function CourseCard({
             size="icon-sm"
             onClick={onToggleFav}
             className={cn(!favorite && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}
-            aria-label={favorite ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+            aria-label={favorite ? t("Aus Favoriten entfernen") : t("Zu Favoriten")}
             aria-pressed={favorite}
           >
             <Star className={cn(favorite && "fill-amber-500 text-amber-500")} />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-sm" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label="Mehr" />}
+              render={<Button variant="ghost" size="icon-sm" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={t("Mehr")} />}
             >
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onToggleHidden}>
-                {hidden ? <Eye /> : <EyeOff />} {hidden ? "Einblenden" : "Ausblenden"}
+                {hidden ? <Eye /> : <EyeOff />} {hidden ? t("Einblenden") : t("Ausblenden")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -105,22 +106,22 @@ function CourseCard({
         ) : (
           <>
             <span>
-              {info.files} {info.files === 1 ? "Datei" : "Dateien"} · {formatBytes(info.size)}
+              {fileCount(info.files)} · {formatBytes(info.size)}
             </span>
             {course.warning && (
               <span title={course.warning} className="text-amber-600">
                 <AlertTriangle className="size-4" />
               </span>
             )}
-            {info.newCount > 0 && <Pill>{info.newCount} neu</Pill>}
+            {info.newCount > 0 && <Pill>{t("{n} neu", { n: info.newCount })}</Pill>}
             {info.ids.length > 0 && (
               <span className="ml-auto flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                {selectedCount > 0 && <span>{selectedCount} gewählt</span>}
+                {selectedCount > 0 && <span>{t("{n} gewählt", { n: selectedCount })}</span>}
                 <Checkbox
                   checked={selectedCount === info.ids.length}
                   indeterminate={selectedCount > 0 && selectedCount < info.ids.length}
                   onCheckedChange={onToggleSelect}
-                  aria-label="Ganzen Kurs auswählen"
+                  aria-label={t("Ganzen Kurs auswählen")}
                 />
               </span>
             )}
@@ -177,7 +178,7 @@ export function CourseGrid({
         <Collapsible className="mt-8">
           <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
             <ChevronRight className="size-4 transition-transform group-data-[panel-open]:rotate-90" />
-            Ausgeblendet ({hiddenCourses.length})
+            {t("Ausgeblendet ({n})", { n: hiddenCourses.length })}
           </CollapsibleTrigger>
           <CollapsibleContent className={cn(grid, "pt-4")}>{hiddenCourses.map((c) => card(c, true))}</CollapsibleContent>
         </Collapsible>

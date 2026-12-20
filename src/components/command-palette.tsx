@@ -4,6 +4,7 @@ import { FileIcon } from "@/components/file-icon"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatBytes } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import type { Course, FlatFile } from "@/lib/types"
 
 export interface PaletteActions {
@@ -34,7 +35,7 @@ export function CommandPalette({
 }) {
   const [query, setQuery] = useState("")
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const match = (text: string) => tokens.every((t) => text.toLowerCase().includes(t))
+  const match = (text: string) => tokens.every((tok) => text.toLowerCase().includes(tok))
 
   const matchedCourses = courses.filter((c) => match(`${c.fullname} ${c.shortname}`)).slice(0, 6)
   const matchedFiles = tokens.length ? files.filter((f) => match(`${f.name} ${f.moduleName} ${f.courseName}`)).slice(0, 20) : []
@@ -54,15 +55,15 @@ export function CommandPalette({
     >
       <DialogContent showCloseButton={false} className="top-1/3 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="sr-only">
-          <DialogTitle>Suche</DialogTitle>
-          <DialogDescription>Kurse, Dateien und Aktionen durchsuchen</DialogDescription>
+          <DialogTitle>{t("Suche")}</DialogTitle>
+          <DialogDescription>{t("Kurse, Dateien und Aktionen durchsuchen")}</DialogDescription>
         </DialogHeader>
         <Command shouldFilter={false} className="rounded-none! bg-transparent">
-          <CommandInput value={query} onValueChange={setQuery} placeholder="Kurse, Dateien oder Aktionen suchen…" />
+          <CommandInput value={query} onValueChange={setQuery} placeholder={t("Kurse, Dateien oder Aktionen suchen…")} />
           <CommandList className="max-h-96">
-            <CommandEmpty>Nichts gefunden.</CommandEmpty>
+            <CommandEmpty>{t("Nichts gefunden.")}</CommandEmpty>
             {matchedCourses.length > 0 && (
-              <CommandGroup heading="Kurse">
+              <CommandGroup heading={t("Kurse")}>
                 {matchedCourses.map((c) => (
                   <CommandItem key={c.id} value={`course-${c.id}`} onSelect={run(() => onOpenCourse(c.id))}>
                     <GraduationCap /> <span className="truncate">{c.fullname}</span>
@@ -71,7 +72,7 @@ export function CommandPalette({
               </CommandGroup>
             )}
             {matchedFiles.length > 0 && (
-              <CommandGroup heading="Dateien">
+              <CommandGroup heading={t("Dateien")}>
                 {matchedFiles.map((f) => (
                   <CommandItem key={f.id} value={`file-${f.id}`} onSelect={run(() => onOpenFile(f))}>
                     <FileIcon kind={f.kind} className="size-6 rounded-md" />
@@ -83,30 +84,30 @@ export function CommandPalette({
               </CommandGroup>
             )}
             {!tokens.length && (
-              <CommandGroup heading="Aktionen">
+              <CommandGroup heading={t("Aktionen")}>
                 <CommandItem value="action-sync" onSelect={run(actions.sync)}>
-                  <RefreshCw /> Neu indexieren
+                  <RefreshCw /> {t("Neu indexieren")}
                 </CommandItem>
                 <CommandItem value="action-new" onSelect={run(actions.showNew)}>
-                  <Sparkles /> Neue &amp; geänderte Dateien anzeigen
+                  <Sparkles /> {t("Neue & geänderte Dateien anzeigen")}
                 </CommandItem>
                 <CommandItem value="action-downloads" onSelect={run(actions.showDownloads)}>
-                  <Download /> Downloads anzeigen
+                  <Download /> {t("Downloads anzeigen")}
                 </CommandItem>
                 <CommandItem value="action-settings" onSelect={run(actions.showSettings)}>
-                  <SlidersHorizontal /> Einstellungen öffnen
+                  <SlidersHorizontal /> {t("Einstellungen öffnen")}
                 </CommandItem>
                 <CommandItem value="action-add" onSelect={run(actions.addAccount)}>
-                  <Plus /> Konto hinzufügen
+                  <Plus /> {t("Konto hinzufügen")}
                 </CommandItem>
                 <CommandItem value="action-theme" onSelect={run(actions.toggleTheme)}>
-                  <Moon /> Design wechseln
+                  <Moon /> {t("Design wechseln")}
                 </CommandItem>
               </CommandGroup>
             )}
             {!tokens.length && (
               <p className="flex items-center gap-2 px-3 pb-3 pt-1 text-xs text-muted-foreground">
-                <FileStack className="size-3.5" /> Tippe, um in allen Kursen nach Dateien zu suchen.
+                <FileStack className="size-3.5" /> {t("Tippe, um in allen Kursen nach Dateien zu suchen.")}
               </p>
             )}
           </CommandList>

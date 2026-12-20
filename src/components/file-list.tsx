@@ -5,7 +5,8 @@ import { Card, Pill } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { formatBytes, formatShortDate } from "@/lib/format"
+import { fileCount, formatBytes, formatShortDate } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import type { FlatFile } from "@/lib/types"
 import { cn } from "cn"
 
@@ -70,7 +71,7 @@ export function FileList({
                 checked={sel === ids.length}
                 indeterminate={sel > 0 && sel < ids.length}
                 onCheckedChange={(on) => onToggle(ids, on)}
-                aria-label={`${g.title} auswählen`}
+                aria-label={t("{title} auswählen", { title: g.title })}
               />
               <button
                 type="button"
@@ -81,9 +82,9 @@ export function FileList({
                 <ChevronDown className={cn("size-[18px] shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
                 <h2 className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{g.title}</h2>
               </button>
-              {fresh > 0 ? <Pill>{fresh} neu</Pill> : <Pill tone="success">alles geladen</Pill>}
+              {fresh > 0 ? <Pill>{t("{n} neu", { n: fresh })}</Pill> : <Pill tone="success">{t("alles geladen")}</Pill>}
               <span className="text-[13px] text-muted-foreground">
-                {sel > 0 ? `${sel}/${ids.length}` : ids.length} {ids.length === 1 ? "Datei" : "Dateien"}
+                {sel > 0 ? t("{sel}/{total} Dateien", { sel, total: ids.length }) : fileCount(ids.length)}
               </span>
             </div>
             {open && (
@@ -119,31 +120,31 @@ export function FileList({
                         )}
                       </div>
                       <span className="hidden w-16 text-right text-[13px] tabular-nums text-muted-foreground sm:block">
-                        {f.isLink ? "Link" : formatBytes(f.size)}
+                        {f.isLink ? t("Link") : formatBytes(f.size)}
                       </span>
                       <span className="hidden w-20 text-right text-[13px] text-muted-foreground lg:block">{formatShortDate(f.modified)}</span>
                       <span className="flex w-[86px] justify-center">
-                        {f.status === "new" && <Pill>neu</Pill>}
-                        {f.status === "updated" && <Pill tone="warn">geändert</Pill>}
-                        {f.status === "synced" && <Pill tone="success">geladen</Pill>}
+                        {f.status === "new" && <Pill>{t("neu")}</Pill>}
+                        {f.status === "updated" && <Pill tone="warn">{t("geändert")}</Pill>}
+                        {f.status === "synced" && <Pill tone="success">{t("geladen")}</Pill>}
                       </span>
                       <span className="flex gap-0.5" onClick={(e) => e.stopPropagation()}>
                         <Tooltip>
                           <TooltipTrigger
-                            render={<Button variant="ghost" size="icon" className="size-10 rounded-[10px]" aria-label={f.isLink ? "Link öffnen" : "Vorschau"} onClick={() => onPreview(f)} />}
+                            render={<Button variant="ghost" size="icon" className="size-10 rounded-[10px]" aria-label={f.isLink ? t("Link öffnen") : t("Vorschau")} onClick={() => onPreview(f)} />}
                           >
                             <Eye className="size-[18px]" />
                           </TooltipTrigger>
-                          <TooltipContent>{f.isLink ? "Link öffnen" : "Vorschau"}</TooltipContent>
+                          <TooltipContent>{f.isLink ? t("Link öffnen") : t("Vorschau")}</TooltipContent>
                         </Tooltip>
                         {f.status !== "synced" && (
                           <Tooltip>
                             <TooltipTrigger
-                              render={<Button variant="ghost" size="icon" className="size-10 rounded-[10px]" aria-label="Herunterladen" onClick={() => onDownload(f)} />}
+                              render={<Button variant="ghost" size="icon" className="size-10 rounded-[10px]" aria-label={t("Herunterladen")} onClick={() => onDownload(f)} />}
                             >
                               <Download className="size-[18px]" />
                             </TooltipTrigger>
-                            <TooltipContent>Herunterladen</TooltipContent>
+                            <TooltipContent>{t("Herunterladen")}</TooltipContent>
                           </Tooltip>
                         )}
                       </span>

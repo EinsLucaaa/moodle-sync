@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { api, onDownloadProgress } from "@/lib/api"
 import { targetPath } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { notify, setDockProgress } from "@/lib/native"
 import { getSettings } from "@/lib/settings"
 import type { DownloadSummary, FileProgress, FlatFile } from "@/lib/types"
@@ -145,7 +146,7 @@ export function DownloadsProvider({
     if (!jobsRef.current.some((j) => j.state === "queued")) {
       void setDockProgress(null)
       if (getSettings().notifications && summary) {
-        void notify("Download abgeschlossen", `${summary.downloaded} geladen, ${summary.skipped} übersprungen, ${summary.failed} fehlgeschlagen`)
+        void notify(t("Download abgeschlossen"), t("{downloaded} geladen, {skipped} übersprungen, {failed} fehlgeschlagen", { downloaded: summary.downloaded, skipped: summary.skipped, failed: summary.failed }))
       }
     }
     pumpRef.current()

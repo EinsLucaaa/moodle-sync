@@ -1,4 +1,5 @@
 mod download;
+mod export;
 mod moodle;
 
 use std::{
@@ -37,19 +38,54 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn read_accounts(app: &AppHandle) -> Result<Vec<StoredAccount>, String> {
-    let path = data_dir(app)?.join("accounts.json");
-    match std::fs::read_to_string(path) {
-        Ok(s) => serde_json::from_str(&s).map_err(|e| e.to_string()),
-        Err(_) => Ok(vec![]),
-    }
+const KEYCHAIN_SERVICE: &str = "dev.lucaaa.moodlesync";
+
+fn keychain_entry(account_id: &str) -> Option<keyring::Entry> {
+    keyring::Entry::new(KEYCHAIN_SERVICE, account_id).ok()
 }
 
+/// Liest Konten. Tokens kommen aus dem System-Schlüsselbund; Tokens, die noch
+/// im Klartext in accounts.json stehen (ältere Versionen), werden migriert.
+fn read_accounts(app: &AppHandle) -> Result<Vec<StoredAccount>, String> {
+    let path = data_dir(app)?.join("accounts.json");
+    let mut accounts: Vec<StoredAccount> = match std::fs::read_to_string(path) {
+        Ok(s) => serde_json::from_str(&s).map_err(|e| e.to_string())?,
+        Err(_) => return Ok(vec![]),
+    };
+    let mut migrate = false;
+    for a in accounts.iter_mut() {
+        if a.token.is_empty() {
+            if let Some(t) = keychain_entry(&a.id).and_then(|e| e.get_password().ok()) {
+                a.token = t;
+            }
+        } else {
+            migrate = true;
+        }
+    }
+    if migrate {
+        let _ = write_accounts(app, &accounts);
+    }
+    Ok(accounts)
+}
+
+/// Schreibt Konten. Das Token geht in den Schlüsselbund; nur wenn der nicht
+/// verfügbar ist (z. B. Linux ohne Secret Service), bleibt es in der Datei.
 fn write_accounts(app: &AppHandle, accounts: &[StoredAccount]) -> Result<(), String> {
     let path = data_dir(app)?.join("accounts.json");
-    let json = serde_json::to_string_pretty(accounts).map_err(|e| e.to_string())?;
+    let stored: Vec<StoredAccount> = accounts
+        .iter()
+        .map(|a| {
+            let mut a = a.clone();
+            let in_keychain = !a.token.is_empty()
+                && keychain_entry(&a.id).is_some_and(|e| e.set_password(&a.token).is_ok());
+            if in_keychain {
+                a.token = String::new();
+            }
+            a
+        })
+        .collect();
+    let json = serde_json::to_string_pretty(&stored).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())?;
-    // Enthält Tokens: nur für den eigenen Benutzer lesbar machen.
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -140,6 +176,9 @@ fn remove_account(app: AppHandle, account_id: String) -> Result<(), String> {
     let mut accounts = read_accounts(&app)?;
     accounts.retain(|a| a.id != account_id);
     write_accounts(&app, &accounts)?;
+    if let Some(e) = keychain_entry(&account_id) {
+        let _ = e.delete_credential();
+    }
     let _ = std::fs::remove_file(index_path(&app, &account_id)?);
     let _ = std::fs::remove_file(history_path(&app, &account_id)?);
     Ok(())
@@ -319,6 +358,13 @@ fn cancel_download(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+async fn export_notebooklm(source: String, out: String) -> Result<export::ExportSummary, String> {
+    tokio::task::spawn_blocking(move || export::run(&PathBuf::from(source), &PathBuf::from(out)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     if !p.is_dir() {
@@ -353,6 +399,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState { client, cancel: AtomicBool::new(false) })
         .invoke_handler(tauri::generate_handler![
             list_accounts,
@@ -365,7 +413,8 @@ pub fn run() {
             refresh_icon,
             preview_file,
             cancel_download,
-            open_folder
+            open_folder,
+            export_notebooklm
         ])
         .run(tauri::generate_context!())
         .expect("Fehler beim Starten von Moodle Sync");

@@ -5,7 +5,8 @@ import { FileIcon } from "@/components/file-icon"
 import { btn, Card, PageHeader, Pill } from "@/components/page"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
-import { formatBytes, formatDay, formatRelative, formatTime } from "@/lib/format"
+import { courseCount, formatBytes, formatDay, formatRelative, formatTime } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import type { Account, Course, FlatFile, History } from "@/lib/types"
 import { cn } from "cn"
 
@@ -69,34 +70,37 @@ export function HomePage({
     [history, fileMap],
   )
 
+  const lastDay = lastDownload > 0 ? formatDay(lastDownload) : ""
+  const lastDownloadDay = lastDay === t("Heute") || lastDay === t("Gestern") ? lastDay.toLowerCase() : lastDay
+
   const stats = [
-    { label: "Kurse", value: String(courses.length), icon: BookOpen, tone: "bg-accent text-primary" },
-    { label: "Dateien gesamt", value: String(files.length), icon: FileGlyph, tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
-    { label: "Lokal gespeichert", value: formatBytes(localSize), icon: FolderClosed, tone: "bg-violet-500/12 text-violet-700 dark:text-violet-300" },
+    { label: t("Kurse"), value: String(courses.length), icon: BookOpen, tone: "bg-accent text-primary" },
+    { label: t("Dateien gesamt"), value: String(files.length), icon: FileGlyph, tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300" },
+    { label: t("Lokal gespeichert"), value: formatBytes(localSize), icon: FolderClosed, tone: "bg-violet-500/12 text-violet-700 dark:text-violet-300" },
   ]
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Übersicht"
+        title={t("Übersicht")}
         subtitle={
           <>
             <span aria-hidden className={cn("size-2 rounded-full", syncError ? "bg-destructive" : "bg-emerald-500")} />
             {account?.siteUrl.replace(/^https?:\/\//, "")}
-            {syncedAt && <> · Zuletzt synchronisiert {formatRelative(syncedAt)}</>}
+            {syncedAt && <> · {t("Zuletzt synchronisiert {when}", { when: formatRelative(syncedAt) })}</>}
           </>
         }
         actions={
           <>
             <Button variant="outline" className={cn(btn, "text-muted-foreground")} onClick={onSearch}>
-              <Search /> Suchen
+              <Search /> {t("Suchen")}
               <Kbd className="gap-0.5">
                 <CommandIcon className="size-3" />K
               </Kbd>
             </Button>
             <Button className={btn} disabled={syncing} onClick={onSync}>
               {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              {syncing ? "Indexiere…" : "Aktualisieren"}
+              {syncing ? t("Indexiere…") : t("Aktualisieren")}
             </Button>
           </>
         }
@@ -108,11 +112,11 @@ export function HomePage({
             <WifiOff className="size-6" />
           </span>
           <div className="min-w-0 flex-1 basis-72">
-            <h2 className="text-lg font-extrabold">Moodle ist gerade nicht erreichbar</h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{syncError} Bereits geladene Dateien kannst du weiterhin öffnen.</p>
+            <h2 className="text-lg font-extrabold">{t("Moodle ist gerade nicht erreichbar")}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{syncError} {t("Bereits geladene Dateien kannst du weiterhin öffnen.")}</p>
           </div>
           <Button className={btn} onClick={onSync} disabled={syncing}>
-            Erneut versuchen
+            {t("Erneut versuchen")}
           </Button>
         </Card>
       )}
@@ -124,11 +128,11 @@ export function HomePage({
         >
           <TriangleAlert className="size-5 shrink-0" />
           <p className="min-w-60 flex-1 text-sm">
-            <strong>{broken.length === 1 ? `„${broken[0].fullname}“ konnte` : `${broken.length} Kurse konnten`} nicht gelesen werden.</strong>{" "}
-            {courses.length - broken.length > 0 && `Die übrigen ${courses.length - broken.length} Kurse sind aktuell.`}
+            <strong>{broken.length === 1 ? t("„{name}“ konnte nicht gelesen werden.", { name: broken[0].fullname }) : t("{n} Kurse konnten nicht gelesen werden.", { n: broken.length })}</strong>{" "}
+            {courses.length - broken.length > 0 && t("Die übrigen {n} Kurse sind aktuell.", { n: courses.length - broken.length })}
           </p>
           <Button variant="outline" className="h-11 rounded-xl border-amber-500/40 bg-transparent font-semibold" onClick={() => onOpenCourse(broken[0].id)}>
-            Details
+            {t("Details")}
           </Button>
         </div>
       )}
@@ -138,22 +142,22 @@ export function HomePage({
           <section className="relative flex min-w-[min(100%,440px)] flex-[2_1_440px] flex-col gap-4 overflow-hidden rounded-[22px] bg-primary p-7 text-primary-foreground">
             <div aria-hidden className="absolute -right-17 -top-20 size-65 rounded-full bg-white/8" />
             <div aria-hidden className="absolute -bottom-27 right-17 size-50 rounded-full bg-white/8" />
-            <span className="relative text-xs font-bold uppercase tracking-widest text-white/75">Seit deinem letzten Download</span>
+            <span className="relative text-xs font-bold uppercase tracking-widest text-white/75">{t("Seit deinem letzten Download")}</span>
             <h2 className="relative text-[40px] font-extrabold leading-[1.1] tracking-tight">
-              {fresh.length} {fresh.length === 1 ? "neue Datei" : "neue Dateien"}
+              {fresh.length === 1 ? t("1 neue Datei") : t("{n} neue Dateien", { n: fresh.length })}
               <br />
-              in {freshCourses.length} {freshCourses.length === 1 ? "Kurs" : "Kursen"}
+              {freshCourses.length === 1 ? t("in 1 Kurs") : t("in {n} Kursen", { n: freshCourses.length })}
             </h2>
             <p className="relative text-[15px] text-white/80">
               {formatBytes(freshSize)}
-              {lastDownload > 0 && ` · letzter Download ${formatDay(lastDownload).toLowerCase()}`}
+              {lastDownload > 0 && ` · ${t("letzter Download {when}", { when: lastDownloadDay })}`}
             </p>
             <div className="relative mt-1 flex flex-wrap gap-2.5">
               <Button className={cn(btn, "border-white bg-white text-primary hover:bg-white/90")} onClick={() => onDownload(fresh)}>
-                <Download /> Alles Neue laden
+                <Download /> {t("Alles Neue laden")}
               </Button>
               <Button variant="outline" className={cn(btn, "border-white/55 bg-transparent text-white hover:bg-white/10 hover:text-white dark:bg-transparent")} onClick={onShowNew}>
-                Ansehen
+                {t("Ansehen")}
               </Button>
             </div>
           </section>
@@ -162,13 +166,13 @@ export function HomePage({
             <span className="flex size-16 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
               <Check className="size-7" strokeWidth={2.4} />
             </span>
-            <h2 className="text-[22px] font-extrabold">Alles ist aktuell</h2>
+            <h2 className="text-[22px] font-extrabold">{t("Alles ist aktuell")}</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              In deinen {courses.length} Kursen gibt es nichts Neues.
-              {syncedAt && ` Zuletzt geprüft ${formatRelative(syncedAt)}.`}
+              {t("In deinen {n} Kursen gibt es nichts Neues.", { n: courses.length })}
+              {syncedAt && ` ${t("Zuletzt geprüft {when}.", { when: formatRelative(syncedAt) })}`}
             </p>
             <Button variant="outline" className={btn} onClick={onShowFiles}>
-              Zu allen Dateien
+              {t("Zu allen Dateien")}
             </Button>
           </Card>
         )}
@@ -190,13 +194,13 @@ export function HomePage({
       <div className="flex flex-wrap gap-4">
         <Card className="min-w-[min(100%,400px)] flex-[1_1_400px] px-[22px] pb-2.5 pt-[22px]">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-extrabold">Neu pro Kurs</h2>
+            <h2 className="text-lg font-extrabold">{t("Neu pro Kurs")}</h2>
             <button className="text-sm font-semibold text-primary hover:underline" onClick={onShowCourses}>
-              {freshCourses.length} {freshCourses.length === 1 ? "Kurs" : "Kurse"}
+              {courseCount(freshCourses.length)}
             </button>
           </div>
           {freshCourses.length === 0 ? (
-            <p className="border-t py-6 text-center text-sm text-muted-foreground">Keine neuen Dateien in deinen Kursen.</p>
+            <p className="border-t py-6 text-center text-sm text-muted-foreground">{t("Keine neuen Dateien in deinen Kursen.")}</p>
           ) : (
             <ul className="m-0 list-none p-0">
               {freshCourses.slice(0, 6).map((c) => {
@@ -209,9 +213,9 @@ export function HomePage({
                       <p className="truncate text-[15px] font-bold">{c.fullname}</p>
                       <p className="mt-0.5 text-[13px] text-muted-foreground">{formatBytes(newFiles.reduce((s, f) => s + f.size, 0))}</p>
                     </button>
-                    <Pill>{i.newCount} neu</Pill>
+                    <Pill>{t("{n} neu", { n: i.newCount })}</Pill>
                     <Button variant="outline" className="h-11 rounded-xl px-3.5 font-semibold" onClick={() => onDownload(newFiles)}>
-                      Nachladen
+                      {t("Nachladen")}
                     </Button>
                   </li>
                 )
@@ -222,13 +226,13 @@ export function HomePage({
 
         <Card className="min-w-[min(100%,400px)] flex-[1_1_400px] px-[22px] pb-2.5 pt-[22px]">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-extrabold">Zuletzt geladen</h2>
+            <h2 className="text-lg font-extrabold">{t("Zuletzt geladen")}</h2>
             <button className="text-sm font-semibold text-primary hover:underline" onClick={onShowDownloads}>
-              Alle Downloads
+              {t("Alle Downloads")}
             </button>
           </div>
           {recent.length === 0 ? (
-            <p className="border-t py-6 text-center text-sm text-muted-foreground">Noch nichts heruntergeladen.</p>
+            <p className="border-t py-6 text-center text-sm text-muted-foreground">{t("Noch nichts heruntergeladen.")}</p>
           ) : (
             <ul className="m-0 list-none p-0">
               {recent.map(({ file: f, at }) => (
@@ -237,7 +241,7 @@ export function HomePage({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{f.name}</p>
                     <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                      {f.courseName} · {f.isLink ? "Link" : formatBytes(f.size)}
+                      {f.courseName} · {f.isLink ? t("Link") : formatBytes(f.size)}
                     </p>
                   </div>
                   <span className="whitespace-nowrap text-[13px] text-muted-foreground">
