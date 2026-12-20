@@ -16,16 +16,17 @@ import { checkForUpdate, installUpdate, useUpdater } from "@/lib/updater"
 import type { Account, Course } from "@/lib/types"
 import { cn } from "cn"
 
-const TABS = [
-  { id: "accounts", label: "Konten" },
-  { id: "download", label: "Download" },
-  { id: "sync", label: "Synchronisierung" },
-  { id: "courses", label: "Kurse" },
-  { id: "look", label: "Darstellung" },
-  { id: "data", label: "Daten & Datenschutz" },
-  { id: "about", label: "Über" },
-] as const
-type TabId = (typeof TABS)[number]["id"]
+const tabs = () =>
+  [
+    { id: "accounts", label: t("Konten") },
+    { id: "download", label: t("Download") },
+    { id: "sync", label: t("Synchronisierung") },
+    { id: "courses", label: t("Kurse") },
+    { id: "look", label: t("Darstellung") },
+    { id: "data", label: t("Daten & Datenschutz") },
+    { id: "about", label: t("Über") },
+  ] as const
+type TabId = ReturnType<typeof tabs>[number]["id"]
 
 function Row({ title, hint, children, top }: { title: React.ReactNode; hint?: React.ReactNode; children?: React.ReactNode; top?: boolean }) {
   return (
@@ -116,27 +117,28 @@ export function SettingsPage({
     if (dir) saveDl({ dest: dir })
   }
 
-  const preview = [dl.dest ?? "~/Moodle", dl.courseFolder && "Analysis I", dl.sectionFolder && "01 Woche 1", "Übungsblatt_01.pdf"].filter(Boolean).join(" / ")
+  const preview = [dl.dest ?? "~/Moodle", dl.courseFolder && t("Analysis I"), dl.sectionFolder && t("01 Woche 1"), t("Übungsblatt_01.pdf")].filter(Boolean).join(" / ")
 
-  const current = TABS.find((t) => t.id === tab)!
+  const tabList = tabs()
+  const current = tabList.find((x) => x.id === tab)!
 
   return (
     <div className="flex flex-col gap-[22px]">
-      <PageHeader title="Einstellungen" subtitle="Änderungen werden sofort gespeichert." />
+      <PageHeader title={t("Einstellungen")} subtitle={t("Änderungen werden sofort gespeichert.")} />
       <div className="flex flex-wrap items-start gap-5">
-        <nav aria-label="Einstellungsbereiche" className="flex min-w-48 flex-[1_1_200px] flex-col gap-0.5">
-          {TABS.map((t) => (
+        <nav aria-label={t("Einstellungsbereiche")} className="flex min-w-48 flex-[1_1_200px] flex-col gap-0.5">
+          {tabList.map((x) => (
             <button
-              key={t.id}
+              key={x.id}
               type="button"
-              aria-current={t.id === tab ? "page" : undefined}
-              onClick={() => setTab(t.id)}
+              aria-current={x.id === tab ? "page" : undefined}
+              onClick={() => setTab(x.id)}
               className={cn(
                 "flex min-h-11 items-center rounded-xl px-3.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                t.id === tab ? "bg-card font-bold text-primary shadow-xs" : "font-medium text-muted-foreground hover:bg-card/60",
+                x.id === tab ? "bg-card font-bold text-primary shadow-xs" : "font-medium text-muted-foreground hover:bg-card/60",
               )}
             >
-              {t.label}
+              {x.label}
             </button>
           ))}
         </nav>
@@ -158,20 +160,20 @@ export function SettingsPage({
                     </p>
                   </div>
                   {a.id === active?.id ? (
-                    <Pill tone="success">Aktiv</Pill>
+                    <Pill tone="success">{t("Aktiv")}</Pill>
                   ) : (
                     <Button variant="outline" className="h-10 rounded-xl font-semibold" onClick={() => onSelectAccount(a.id)}>
-                      Wechseln
+                      {t("Wechseln")}
                     </Button>
                   )}
                   <Button variant="ghost" className="h-10 rounded-xl text-destructive hover:text-destructive" onClick={() => onRemoveAccount(a)}>
-                    <Trash2 /> Entfernen
+                    <Trash2 /> {t("Entfernen")}
                   </Button>
                 </div>
               ))}
               <div className="border-t px-6 py-4">
                 <Button variant="outline" className={btn} onClick={onAddAccount}>
-                  <Plus /> Konto hinzufügen
+                  <Plus /> {t("Konto hinzufügen")}
                 </Button>
               </div>
             </>
@@ -179,23 +181,23 @@ export function SettingsPage({
 
           {tab === "download" && (
             <>
-              <Row title="Standard-Zielordner" hint="Einzelne Kurse merken sich beim Download einen eigenen Ordner.">
+              <Row title={t("Standard-Zielordner")} hint={t("Einzelne Kurse merken sich beim Download einen eigenen Ordner.")}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex h-11 items-center gap-2 rounded-[10px] bg-muted px-3.5 font-mono text-[13px] font-semibold">
                     <FolderOpen className="size-4 text-muted-foreground" />
-                    {dl.dest ?? "Nicht festgelegt"}
+                    {dl.dest ?? t("Nicht festgelegt")}
                   </span>
                   <Button variant="outline" className={btn} onClick={pickDest}>
-                    Ändern …
+                    {t("Ändern …")}
                   </Button>
                 </div>
               </Row>
-              <Row top title="Ordnerstruktur" hint="So landet eine Datei auf deinem Rechner:">
+              <Row top title={t("Ordnerstruktur")} hint={t("So landet eine Datei auf deinem Rechner:")}>
                 <div className="flex min-w-60 flex-col gap-1.5">
                   {(
                     [
-                      ["courseFolder", "Ordner pro Kurs"],
-                      ["sectionFolder", "Ordner pro Abschnitt"],
+                      ["courseFolder", t("Ordner pro Kurs")],
+                      ["sectionFolder", t("Ordner pro Abschnitt")],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex min-h-11 cursor-pointer items-center justify-between gap-4 px-1 text-sm font-semibold">
@@ -206,42 +208,42 @@ export function SettingsPage({
                 </div>
                 <p className="basis-full break-words rounded-[10px] bg-muted px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground/80">{preview}</p>
               </Row>
-              <Row title="Parallele Downloads" hint="Mehr ist schneller, belastet aber den Moodle-Server.">
+              <Row title={t("Parallele Downloads")} hint={t("Mehr ist schneller, belastet aber den Moodle-Server.")}>
                 <Segmented
-                  label="Parallele Downloads"
+                  label={t("Parallele Downloads")}
                   value={settings.parallel}
                   options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))}
                   onChange={(parallel) => updateSettings({ parallel })}
                 />
               </Row>
-              <Row title="Benachrichtigung" hint="Systembenachrichtigung, wenn alle Downloads fertig sind und die App im Hintergrund ist.">
-                <Switch checked={settings.notifications} onCheckedChange={(notifications) => updateSettings({ notifications })} aria-label="Benachrichtigung" />
+              <Row title={t("Benachrichtigung")} hint={t("Systembenachrichtigung, wenn alle Downloads fertig sind und die App im Hintergrund ist.")}>
+                <Switch checked={settings.notifications} onCheckedChange={(notifications) => updateSettings({ notifications })} aria-label={t("Benachrichtigung")} />
               </Row>
             </>
           )}
 
           {tab === "sync" && (
             <>
-              <Row title="Automatisch aktualisieren" hint="Beim Start den Index auffrischen, wenn er älter ist als:">
+              <Row title={t("Automatisch aktualisieren")} hint={t("Beim Start den Index auffrischen, wenn er älter ist als:")}>
                 <Select
                   value={String(settings.autoSyncHours)}
                   onValueChange={(v) => updateSettings({ autoSyncHours: Number(v) })}
-                  items={{ "0": "Nie", "1": "1 Stunde", "6": "6 Stunden", "24": "24 Stunden" }}
+                  items={{ "0": t("Nie"), "1": t("1 Stunde"), "6": t("6 Stunden"), "24": t("24 Stunden") }}
                 >
                   <SelectTrigger className="h-11 w-56 rounded-[10px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">Nie</SelectItem>
-                    <SelectItem value="1">1 Stunde</SelectItem>
-                    <SelectItem value="6">6 Stunden</SelectItem>
-                    <SelectItem value="24">24 Stunden</SelectItem>
+                    <SelectItem value="0">{t("Nie")}</SelectItem>
+                    <SelectItem value="1">{t("1 Stunde")}</SelectItem>
+                    <SelectItem value="6">{t("6 Stunden")}</SelectItem>
+                    <SelectItem value="24">{t("24 Stunden")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Row>
-              <Row title="Jetzt aktualisieren" hint={syncedAt ? `Letzter Stand: ${formatRelative(syncedAt)}` : "Noch nicht synchronisiert."}>
+              <Row title={t("Jetzt aktualisieren")} hint={syncedAt ? t("Letzter Stand: {when}", { when: formatRelative(syncedAt) }) : t("Noch nicht synchronisiert.")}>
                 <Button variant="outline" className={btn} onClick={onSync} disabled={!active}>
-                  Index aktualisieren
+                  {t("Index aktualisieren")}
                 </Button>
               </Row>
             </>
@@ -249,7 +251,7 @@ export function SettingsPage({
 
           {tab === "courses" && (
             <div>
-              {courses.length === 0 && <p className="border-t px-6 py-8 text-center text-sm text-muted-foreground">Keine Kurse vorhanden.</p>}
+              {courses.length === 0 && <p className="border-t px-6 py-8 text-center text-sm text-muted-foreground">{t("Keine Kurse vorhanden.")}</p>}
               {courses.map((c) => {
                 const dest = active ? downloadPrefs.forCourse(active.id, c.id)?.dest : null
                 return (
@@ -258,7 +260,7 @@ export function SettingsPage({
                       variant="ghost"
                       size="icon"
                       className="size-10 rounded-[10px]"
-                      aria-label={favs.has(c.id) ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+                      aria-label={favs.has(c.id) ? t("Aus Favoriten entfernen") : t("Zu Favoriten")}
                       aria-pressed={favs.has(c.id)}
                       onClick={() => onToggleFav(c.id)}
                     >
@@ -266,11 +268,11 @@ export function SettingsPage({
                     </Button>
                     <div className="min-w-0 flex-[1_1_220px]">
                       <p className="truncate text-sm font-bold">{c.fullname}</p>
-                      <p className="truncate font-mono text-xs text-muted-foreground">{dest ?? "Standard-Zielordner"}</p>
+                      <p className="truncate font-mono text-xs text-muted-foreground">{dest ?? t("Standard-Zielordner")}</p>
                     </div>
                     <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] font-semibold text-muted-foreground">
-                      Ausgeblendet
-                      <Switch checked={hidden.has(c.id)} onCheckedChange={() => onToggleHidden(c.id)} aria-label={`${c.fullname} ausblenden`} />
+                      {t("Ausgeblendet")}
+                      <Switch checked={hidden.has(c.id)} onCheckedChange={() => onToggleHidden(c.id)} aria-label={t("{name} ausblenden", { name: c.fullname })} />
                     </label>
                   </div>
                 )
@@ -280,21 +282,21 @@ export function SettingsPage({
 
           {tab === "look" && (
             <>
-              <Row title="Design" hint="„System“ folgt der Einstellung deines Betriebssystems.">
+              <Row title={t("Design")} hint={t("„System“ folgt der Einstellung deines Betriebssystems.")}>
                 <Segmented
-                  label="Design"
+                  label={t("Design")}
                   value={theme}
                   options={[
-                    { value: "light", label: "Hell" },
-                    { value: "dark", label: "Dunkel" },
-                    { value: "system", label: "System" },
+                    { value: "light", label: t("Hell") },
+                    { value: "dark", label: t("Dunkel") },
+                    { value: "system", label: t("System") },
                   ]}
                   onChange={setTheme}
                 />
               </Row>
-              <Row title="Sprache" hint="„Automatisch“ folgt der Sprache deines Betriebssystems.">
+              <Row title={t("Sprache")} hint={t("„Automatisch“ folgt der Sprache deines Betriebssystems.")}>
                 <Segmented
-                  label="Sprache"
+                  label={t("Sprache")}
                   value={settings.language}
                   options={[
                     { value: "auto", label: t("Automatisch") },
@@ -309,15 +311,18 @@ export function SettingsPage({
 
           {tab === "data" && (
             <>
-              <Row title="Datenschutz" hint="Kein Server dazwischen: Die App spricht ausschließlich mit deiner Moodle-Instanz. Keine Telemetrie, kein Tracking. Dein Passwort wird nicht gespeichert, nur ein Zugriffstoken, das nur an deinen Moodle-Host geschickt wird." />
-              <Row title="Download-Verlauf" hint={`${log.length} ${log.length === 1 ? "Eintrag" : "Einträge"} in der Liste auf der Seite „Downloads“.`}>
+              <Row title={t("Datenschutz")} hint={t("Kein Server dazwischen: Die App spricht ausschließlich mit deiner Moodle-Instanz. Keine Telemetrie, kein Tracking. Dein Passwort wird nicht gespeichert, nur ein Zugriffstoken, das nur an deinen Moodle-Host geschickt wird.")} />
+              <Row
+                title={t("Download-Verlauf")}
+                hint={t("{entries} in der Liste auf der Seite „Downloads“.", { entries: log.length === 1 ? t("1 Eintrag") : t("{n} Einträge", { n: log.length }) })}
+              >
                 <Button variant="outline" className={btn} onClick={clearLog} disabled={log.length === 0}>
-                  Verlauf leeren
+                  {t("Verlauf leeren")}
                 </Button>
               </Row>
-              <Row title="Index neu aufbauen" hint="Liest alle Kurse, Abschnitte und Dateien erneut von Moodle ein.">
+              <Row title={t("Index neu aufbauen")} hint={t("Liest alle Kurse, Abschnitte und Dateien erneut von Moodle ein.")}>
                 <Button variant="outline" className={btn} onClick={onSync} disabled={!active}>
-                  Neu indexieren
+                  {t("Neu indexieren")}
                 </Button>
               </Row>
             </>
@@ -325,11 +330,11 @@ export function SettingsPage({
 
           {tab === "about" && (
             <>
-              <Row title="Moodle Sync" hint="Desktop-App, die deine Moodle-Kurse indexiert und Unterlagen gezielt in einen Ordner lädt.">
-                <Pill tone="neutral">Version {__APP_VERSION__}</Pill>
+              <Row title="Moodle Sync" hint={t("Desktop-App, die deine Moodle-Kurse indexiert und Unterlagen gezielt in einen Ordner lädt.")}>
+                <Pill tone="neutral">{t("Version {version}", { version: __APP_VERSION__ })}</Pill>
               </Row>
               <Row
-                title="Updates"
+                title={t("Updates")}
                 hint={
                   update.status === "available"
                     ? t("Version {version} ist verfügbar.", { version: update.version })
@@ -344,18 +349,18 @@ export function SettingsPage({
               >
                 {update.status === "available" ? (
                   <Button className={btn} onClick={installUpdate}>
-                    Installieren und neu starten
+                    {t("Installieren und neu starten")}
                   </Button>
                 ) : (
                   <Button variant="outline" className={btn} onClick={checkForUpdate} disabled={update.status === "checking" || update.status === "downloading"}>
-                    {update.status === "checking" ? "Suche …" : "Nach Updates suchen"}
+                    {update.status === "checking" ? t("Suche …") : t("Nach Updates suchen")}
                   </Button>
                 )}
               </Row>
-              <Row title="Automatisch suchen" hint="Beim Start nach einer neuen Version fragen.">
-                <Switch checked={settings.autoUpdate} onCheckedChange={(autoUpdate) => updateSettings({ autoUpdate })} aria-label="Automatisch nach Updates suchen" />
+              <Row title={t("Automatisch suchen")} hint={t("Beim Start nach einer neuen Version fragen.")}>
+                <Switch checked={settings.autoUpdate} onCheckedChange={(autoUpdate) => updateSettings({ autoUpdate })} aria-label={t("Automatisch nach Updates suchen")} />
               </Row>
-              <Row title="Lizenz" hint="Siehe LICENSE im Projekt-Repository." />
+              <Row title={t("Lizenz")} hint={t("Siehe LICENSE im Projekt-Repository.")} />
             </>
           )}
         </Card>

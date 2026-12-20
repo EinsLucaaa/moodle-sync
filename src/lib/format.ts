@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n"
 import type { Course, FileKind, FileStatus, FlatFile, History, Index, SortKey } from "./types"
 
 export function formatBytes(n: number): string {
@@ -9,14 +10,15 @@ export function formatBytes(n: number): string {
     v /= 1024
     i++
   }
-  return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`
+  const num = v >= 10 || i === 0 ? String(Math.round(v)) : v.toFixed(1).replace(".", locale().startsWith("de") ? "," : ".")
+  return `${num} ${units[i]}`
 }
 
 export function formatRelative(ms: number): string {
   const diff = Date.now() - ms
-  const rtf = new Intl.RelativeTimeFormat("de", { numeric: "auto" })
+  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" })
   const min = Math.round(diff / 60000)
-  if (min < 1) return "gerade eben"
+  if (min < 1) return t("gerade eben")
   if (min < 60) return rtf.format(-min, "minute")
   const h = Math.round(min / 60)
   if (h < 24) return rtf.format(-h, "hour")
@@ -36,18 +38,18 @@ const KINDS: Record<FileKind, string[]> = {
   other: [],
 }
 
-export const KIND_LABELS: Record<FileKind, string> = {
-  link: "Links",
+export const kindLabels = (): Record<FileKind, string> => ({
+  link: t("Links"),
   pdf: "PDF",
-  doc: "Dokumente",
-  slides: "Folien",
-  sheet: "Tabellen",
-  image: "Bilder",
-  archive: "Archive",
-  media: "Audio/Video",
+  doc: t("Dokumente"),
+  slides: t("Folien"),
+  sheet: t("Tabellen"),
+  image: t("Bilder"),
+  archive: t("Archive"),
+  media: t("Audio/Video"),
   code: "Code",
-  other: "Sonstige",
-}
+  other: t("Sonstige"),
+})
 
 export function kindOf(name: string): FileKind {
   const ext = name.split(".").pop()?.toLowerCase() ?? ""
@@ -118,20 +120,20 @@ export function targetPath(f: FlatFile, opts: PathOptions): string[] {
 
 export function formatDate(seconds: number): string {
   if (!seconds) return ""
-  return new Date(seconds * 1000).toLocaleDateString("de-DE", { day: "2-digit", month: "short", year: "numeric" })
+  return new Date(seconds * 1000).toLocaleDateString(locale(), { day: "2-digit", month: "short", year: "numeric" })
 }
 
-export const SORT_LABELS: Record<SortKey, string> = {
-  moodle: "Reihenfolge im Kurs",
-  name: "Name",
-  date: "Neueste zuerst",
-  size: "Größte zuerst",
-}
+export const sortLabels = (): Record<SortKey, string> => ({
+  moodle: t("Reihenfolge im Kurs"),
+  name: t("Name"),
+  date: t("Neueste zuerst"),
+  size: t("Größte zuerst"),
+})
 
 export function sortFiles(files: FlatFile[], sort: SortKey): FlatFile[] {
   if (sort === "moodle") return files
   const copy = [...files]
-  if (sort === "name") copy.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric: true }))
+  if (sort === "name") copy.sort((a, b) => a.name.localeCompare(b.name, locale(), { numeric: true }))
   if (sort === "date") copy.sort((a, b) => b.modified - a.modified)
   if (sort === "size") copy.sort((a, b) => b.size - a.size)
   return copy
@@ -160,14 +162,17 @@ export function formatDay(ms: number): string {
   const today = new Date()
   const yesterday = new Date(Date.now() - 86400000)
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
-  if (same(d, today)) return "Heute"
-  if (same(d, yesterday)) return "Gestern"
-  return d.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" })
+  if (same(d, today)) return t("Heute")
+  if (same(d, yesterday)) return t("Gestern")
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" })
 }
 
-export const formatTime = (ms: number) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+export const formatTime = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
 
 export function formatShortDate(seconds: number): string {
   if (!seconds) return ""
-  return new Date(seconds * 1000).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })
+  return new Date(seconds * 1000).toLocaleDateString(locale(), { day: "2-digit", month: "2-digit", year: "2-digit" })
 }
+
+export const fileCount = (n: number) => (n === 1 ? t("1 Datei") : t("{n} Dateien", { n }))
+export const courseCount = (n: number) => (n === 1 ? t("1 Kurs") : t("{n} Kurse", { n }))

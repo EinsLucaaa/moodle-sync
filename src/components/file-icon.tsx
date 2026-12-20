@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n"
 import type { FileKind } from "@/lib/types"
 import { cn } from "cn"
 
@@ -21,7 +22,7 @@ export function FileIcon({ kind, className }: { kind: FileKind; className?: stri
       aria-hidden
       className={cn("flex size-9 shrink-0 items-center justify-center rounded-[9px] text-[10px] font-extrabold tracking-wide", color, className)}
     >
-      {label}
+      {kind === "other" ? t("DATEI") : label}
     </span>
   )
 }

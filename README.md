@@ -75,7 +75,11 @@ Typical use cases:
 - Dock progress and a notification when everything is done.
 - Links are saved as `.webloc` (macOS) or `.url` files.
 
-> The interface language is currently German.
+**Export and updates**
+- **NotebookLM export:** merges the PDFs of each folder (course / section) into one file with a descriptive name
+  (`Analysis I – 01 Week 1.pdf`) and copies other files with matching names. Start it from the Downloads page.
+- **Auto-update:** the app checks GitHub Releases on start and installs signed updates with one click.
+- **Languages:** German and English, switchable under Settings → Appearance (default follows your system).
 
 ## Installation
 
@@ -127,8 +131,10 @@ If the official Moodle app works at your university, there is a good chance Mood
 ## Privacy and security
 
 - **No server in between.** The app talks only to your Moodle instance. No telemetry, no tracking.
-- Your **password is not stored**, only an access token. It lives in `accounts.json` in the app data folder
-  (macOS: `~/Library/Application Support/dev.lucaaa.moodlesync/`, permissions `600`). Removing the account deletes it.
+- Your **password is not stored**, only an access token. It lives in the **system keychain** (macOS Keychain,
+  Windows Credential Manager, Secret Service on Linux). Only if no keychain is available does it fall back to
+  `accounts.json` in the app data folder (macOS: `~/Library/Application Support/dev.lucaaa.moodlesync/`,
+  permissions `600`). Tokens from older versions are migrated automatically. Removing the account deletes it.
 - The token is sent **only to your own Moodle host**, never to other servers, not even on redirects.
 - Destination paths coming from the server are sanitized (no `..`, no special characters); files always end up inside
   the folder you chose.
@@ -164,11 +170,21 @@ Tests: `cargo test --manifest-path src-tauri/Cargo.toml` (path sanitizing, URL n
 
 ## Roadmap
 
-- [ ] Export for NotebookLM: merge PDFs per section, meaningful file names
-- [ ] Token in the system keychain instead of a file
-- [ ] Auto-update (Tauri updater with signatures)
-- [ ] Signed macOS and Windows builds
-- [ ] English UI
+- [x] Export for NotebookLM: merge PDFs per section, meaningful file names
+- [x] Token in the system keychain instead of a file
+- [x] Auto-update (Tauri updater with signatures, served from GitHub Releases)
+- [x] English UI
+- [ ] Signed macOS and Windows builds (needs an Apple Developer ID and a Windows code-signing certificate)
+
+## Releasing
+
+Pushing a `v*` tag runs the release workflow, which builds all platforms and creates a **draft** release. Publish the
+draft so the updater (`releases/latest/download/latest.json`) can see it.
+
+One-time setup for signed updates: generate a key with `pnpm tauri signer generate -w ~/.tauri/moodle-sync.key`,
+put the public key into `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`, and add the private key as the GitHub
+secret `TAURI_SIGNING_PRIVATE_KEY` (plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if you set one). Keep the key safe:
+without it you cannot ship updates to existing installs.
 
 ## Usage note
 

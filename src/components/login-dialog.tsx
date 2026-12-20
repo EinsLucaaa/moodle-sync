@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { api } from "@/lib/api"
+import { t } from "@/lib/i18n"
 import type { Account } from "@/lib/types"
 
 export function LoginDialog({
@@ -50,29 +51,29 @@ export function LoginDialog({
     <Dialog open={open} onOpenChange={(o) => (dismissible || o) && onOpenChange(o)}>
       <DialogContent className="rounded-[20px] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-xl font-extrabold">{initial ? "Bitte melde dich erneut an" : "Moodle verbinden"}</DialogTitle>
+          <DialogTitle className="text-xl font-extrabold">{initial ? t("Bitte melde dich erneut an") : t("Moodle verbinden")}</DialogTitle>
           <DialogDescription>
-            {initial ? "Deine Moodle-Sitzung ist abgelaufen. Deine Dateien und Einstellungen bleiben erhalten. " : ""}Melde dich mit deinen normalen Moodle-Zugangsdaten an. Dein Passwort wird nicht gespeichert, nur ein
-            Zugriffstoken auf diesem Gerät.
+            {initial ? `${t("Deine Moodle-Sitzung ist abgelaufen. Deine Dateien und Einstellungen bleiben erhalten.")} ` : ""}
+            {t("Melde dich mit deinen normalen Moodle-Zugangsdaten an. Dein Passwort wird nicht gespeichert, nur ein Zugriffstoken auf diesem Gerät.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="site">Moodle-Adresse</Label>
-            <Input id="site" placeholder="moodle.meine-hochschule.de" value={site} onChange={(e) => setSite(e.target.value)} autoFocus={!initial} required />
+            <Label htmlFor="site">{t("Moodle-Adresse")}</Label>
+            <Input id="site" placeholder={t("moodle.meine-hochschule.de")} value={site} onChange={(e) => setSite(e.target.value)} autoFocus={!initial} required />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="user">Benutzername</Label>
+            <Label htmlFor="user">{t("Benutzername")}</Label>
             <Input id="user" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" required />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="pass">Passwort</Label>
+            <Label htmlFor="pass">{t("Passwort")}</Label>
             <Input id="pass" type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" autoFocus={!!initial} required />
           </div>
           {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <Button type="submit" className="h-11 gap-2 rounded-xl font-semibold" disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-            {busy ? "Verbinde…" : "Anmelden"}
+            {busy ? t("Verbinde…") : t("Anmelden")}
           </Button>
         </form>
       </DialogContent>

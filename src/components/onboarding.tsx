@@ -6,12 +6,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { api } from "@/lib/api"
+import { t } from "@/lib/i18n"
 import type { Account } from "@/lib/types"
 import { cn } from "cn"
 
-const STEPS = ["Adresse", "Anmelden", "Kurse einlesen"]
+const steps = () => [t("Adresse"), t("Anmelden"), t("Kurse einlesen")]
 
-const BENEFITS = ["Alle Kurse auf einen Blick", "Nur Neues nachladen", "Ordner nach Kurs und Abschnitt"]
+const benefits = () => [t("Alle Kurse auf einen Blick"), t("Nur Neues nachladen"), t("Ordner nach Kurs und Abschnitt")]
 
 function cleanSite(v: string) {
   return v.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")
@@ -68,18 +69,18 @@ export function Onboarding({
         </div>
         <div className="relative mt-auto flex flex-col gap-3.5">
           <h2 className="text-[34px] font-extrabold leading-[1.15] tracking-tight">
-            Deine Kursdateien.
+            {t("Deine Kursdateien.")}
             <br />
-            Immer aktuell.
+            {t("Immer aktuell.")}
             <br />
-            Ohne Klicken.
+            {t("Ohne Klicken.")}
           </h2>
           <p className="max-w-95 text-[15px] leading-relaxed text-white/80">
-            Moodle Sync lädt Folien, Übungsblätter und Material in deine Ordner und zeigt dir, was seit dem letzten Mal neu ist.
+            {t("Moodle Sync lädt Folien, Übungsblätter und Material in deine Ordner und zeigt dir, was seit dem letzten Mal neu ist.")}
           </p>
         </div>
         <ul className="relative m-0 flex list-none flex-col gap-3 p-0">
-          {BENEFITS.map((b) => (
+          {benefits().map((b) => (
             <li key={b} className="flex items-center gap-3 text-sm font-semibold">
               <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-white/16">
                 <Check className="size-4" strokeWidth={2.6} />
@@ -92,8 +93,8 @@ export function Onboarding({
 
       <main className="flex min-w-[420px] flex-[1.3_1_480px] items-center justify-center rounded-3xl bg-card p-8">
         <div className="flex w-full max-w-120 flex-col gap-6">
-          <ol aria-label="Schritte" className="m-0 flex list-none items-center gap-2.5 p-0 text-[13px] font-bold">
-            {STEPS.map((label, i) => {
+          <ol aria-label={t("Schritte")} className="m-0 flex list-none items-center gap-2.5 p-0 text-[13px] font-bold">
+            {steps().map((label, i) => {
               const n = i + 1
               const state = n < step ? "done" : n === step ? "current" : "todo"
               return (
@@ -127,19 +128,19 @@ export function Onboarding({
               }}
             >
               <div>
-                <h1 className="text-3xl font-extrabold tracking-tight">Willkommen</h1>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">Mit welchem Moodle möchtest du dich verbinden?</p>
+                <h1 className="text-3xl font-extrabold tracking-tight">{t("Willkommen")}</h1>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{t("Mit welchem Moodle möchtest du dich verbinden?")}</p>
               </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="site" className="text-sm font-bold">
-                  Moodle-Adresse deiner Hochschule
+                  {t("Moodle-Adresse deiner Hochschule")}
                 </Label>
                 <div className="flex h-13 items-center gap-2.5 rounded-xl border bg-background px-3.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/15">
                   <span className="text-[15px] text-muted-foreground">https://</span>
                   <Input
                     id="site"
                     autoFocus
-                    placeholder="moodle.meine-hochschule.de"
+                    placeholder={t("moodle.meine-hochschule.de")}
                     value={site}
                     onChange={(e) => setSite(e.target.value)}
                     className="h-full flex-1 border-0 bg-transparent px-0 text-[15px] font-semibold shadow-none ring-0 focus-visible:ring-0 dark:bg-transparent"
@@ -150,26 +151,26 @@ export function Onboarding({
               <div className="flex gap-3 rounded-[14px] border border-primary/20 bg-accent/60 p-4">
                 <Info className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="text-[13px] leading-relaxed">
-                  <p className="text-sm font-bold">Meldest du dich über Shibboleth oder SSO an?</p>
+                  <p className="text-sm font-bold">{t("Meldest du dich über Shibboleth oder SSO an?")}</p>
                   <p className="mt-1 text-muted-foreground">
-                    Moodle Sync braucht Benutzername und Passwort direkt von Moodle. Wenn deine Hochschule nur SSO anbietet, klappt die Anmeldung meist nicht. Ob es bei dir geht, zeigt der nächste Schritt.
+                    {t("Moodle Sync braucht Benutzername und Passwort direkt von Moodle. Wenn deine Hochschule nur SSO anbietet, klappt die Anmeldung meist nicht. Ob es bei dir geht, zeigt der nächste Schritt.")}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5 text-[13px] text-muted-foreground">
                 <Lock className="size-[18px] shrink-0" />
-                <span>Dein Passwort wird nicht gespeichert. Kein Server dazwischen, die App spricht direkt mit deinem Moodle.</span>
+                <span>{t("Dein Passwort wird nicht gespeichert. Kein Server dazwischen, die App spricht direkt mit deinem Moodle.")}</span>
               </div>
 
               <div className="flex gap-2.5">
                 {onCancel && (
                   <Button type="button" variant="outline" className={cn(btn, "h-12")} onClick={onCancel}>
-                    Abbrechen
+                    {t("Abbrechen")}
                   </Button>
                 )}
                 <Button type="submit" disabled={!validSite} className={cn(btn, "h-12 flex-1 text-[15px] font-bold")}>
-                  Weiter
+                  {t("Weiter")}
                 </Button>
               </div>
             </form>
@@ -178,39 +179,39 @@ export function Onboarding({
           {step === 2 && (
             <form className="flex flex-col gap-6" onSubmit={login}>
               <div>
-                <h1 className="text-3xl font-extrabold tracking-tight">Anmelden</h1>
+                <h1 className="text-3xl font-extrabold tracking-tight">{t("Anmelden")}</h1>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Melde dich bei <b className="text-foreground">{host}</b> mit deinen normalen Moodle-Zugangsdaten an.
+                  {t("Melde dich bei {host} mit deinen normalen Moodle-Zugangsdaten an.", { host: "\u0000" }).split("\u0000").flatMap((part, i) => (i === 0 ? [part] : [<b key="h" className="text-foreground">{host}</b>, part]))}
                 </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="user" className="text-sm font-bold">
-                  Benutzername
+                  {t("Benutzername")}
                 </Label>
                 <Input id="user" className="h-12 rounded-xl text-[15px]" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" autoFocus required />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="pass" className="text-sm font-bold">
-                  Passwort
+                  {t("Passwort")}
                 </Label>
                 <Input id="pass" type="password" className="h-12 rounded-xl text-[15px]" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" required />
               </div>
               {error && (
                 <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
-                  <p className="font-bold">Anmeldung nicht möglich</p>
+                  <p className="font-bold">{t("Anmeldung nicht möglich")}</p>
                   <p className="mt-0.5">{error}</p>
                   <p className="mt-1.5 text-[13px] text-muted-foreground">
-                    Nutzt deine Hochschule nur Shibboleth/SSO, kann Moodle Sync sich leider nicht anmelden.
+                    {t("Nutzt deine Hochschule nur Shibboleth/SSO, kann Moodle Sync sich leider nicht anmelden.")}
                   </p>
                 </div>
               )}
               <div className="flex gap-2.5">
                 <Button type="button" variant="outline" className={cn(btn, "h-12")} onClick={() => setStep(1)} disabled={busy}>
-                  Zurück
+                  {t("Zurück")}
                 </Button>
                 <Button type="submit" className={cn(btn, "h-12 flex-1 text-[15px] font-bold")} disabled={busy || !user || !pass}>
                   {busy && <Loader2 className="animate-spin" />}
-                  {busy ? "Verbinde…" : "Anmelden"}
+                  {busy ? t("Verbinde…") : t("Anmelden")}
                 </Button>
               </div>
             </form>
@@ -219,15 +220,15 @@ export function Onboarding({
           {step === 3 && (
             <div className="flex flex-col gap-6" role="status">
               <div>
-                <h1 className="text-3xl font-extrabold tracking-tight">Kurse werden eingelesen</h1>
+                <h1 className="text-3xl font-extrabold tracking-tight">{t("Kurse werden eingelesen")}</h1>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
-                  Das dauert je nach Kursanzahl nur wenige Sekunden.
+                  {t("Das dauert je nach Kursanzahl nur wenige Sekunden.")}
                 </p>
               </div>
               <div className="flex flex-col gap-3 rounded-[14px] border bg-background p-4">
                 <Progress value={sync?.total ? (sync.done / sync.total) * 100 : null} />
                 <p className="truncate text-sm font-semibold">
-                  {sync?.total ? `Kurs ${Math.min(sync.done + 1, sync.total)} von ${sync.total}` : "Verbinde mit Moodle …"}
+                  {sync?.total ? t("Kurs {n} von {total}", { n: Math.min(sync.done + 1, sync.total), total: sync.total }) : t("Verbinde mit Moodle …")}
                   {sync?.course && <span className="font-normal text-muted-foreground"> · {sync.course}</span>}
                 </p>
               </div>

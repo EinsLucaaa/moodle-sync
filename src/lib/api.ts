@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { open } from "@tauri-apps/plugin-dialog"
 import { mockAccount, mockCancel, mockDownload, mockHistory, mockIndex, mockOn, mockSync } from "./mock"
+import { t } from "./i18n"
 import type { Account, DownloadItem, DownloadSummary, ExportSummary, FileProgress, History, Index } from "./types"
 
 export const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
@@ -43,7 +44,7 @@ export const api = {
       ? invoke("export_notebooklm", { source, out })
       : Promise.resolve({ merged: 3, pdfs: 14, copied: 2, fallback: 0 }),
 
-  pickFolder: async (title = "Zielordner wählen"): Promise<string | null> => {
+  pickFolder: async (title = t("Zielordner wählen")): Promise<string | null> => {
     if (!isTauri()) return "/Users/demo/Downloads/Moodle"
     const res = await open({ directory: true, multiple: false, title })
     return typeof res === "string" ? res : null

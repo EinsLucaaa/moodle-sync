@@ -18,7 +18,7 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, isTauri, onSyncProgress } from "@/lib/api"
 import { DownloadsProvider, useDownloads } from "@/lib/downloads"
-import { flatten, formatBytes, formatRelative, KIND_LABELS, sortFiles } from "@/lib/format"
+import { courseCount, fileCount, flatten, formatBytes, formatRelative, kindLabels, sortFiles } from "@/lib/format"
 import { downloadPrefs, useCoursePrefs } from "@/lib/prefs"
 import { useLang, t } from "@/lib/i18n"
 import { useSettings } from "@/lib/settings"
@@ -35,6 +35,9 @@ const isTyping = (t: EventTarget | null) =>
 export function AppShell() {
   const [finished, setFinished] = useState(0)
   const lang = useLang()
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
   return (
     <DownloadsProvider key={lang} onJobFinished={() => setFinished((n) => n + 1)}>
       <Shell finishedTick={finished} />
@@ -105,7 +108,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
     const msg = String(e)
     if (msg.includes("abgelaufen")) {
       const acc = accountsRef.current.find((a) => a.id === accountId)
-      toast.error("Sitzung abgelaufen", { description: "Bitte melde dich erneut an." })
+      toast.error(t("Sitzung abgelaufen"), { description: t("Bitte melde dich erneut an.") })
       if (acc) setLoginPrefill({ site: acc.siteUrl, user: acc.username })
       setLoginOpen(true)
     } else {
@@ -121,7 +124,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
         setIndex(await api.syncIndex(id))
       } catch (e) {
         if (!String(e).includes("abgelaufen")) setSyncError(String(e))
-        handleError("Synchronisierung fehlgeschlagen", e, id)
+        handleError(t("Synchronisierung fehlgeschlagen"), e, id)
       } finally {
         setSync(null)
       }
@@ -163,7 +166,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
         if (list.length) void selectAccount(list[0].id)
         else setOnboarding(true)
       })
-      .catch((e) => toast.error("Konten konnten nicht geladen werden", { description: String(e) }))
+      .catch((e) => toast.error(t("Konten konnten nicht geladen werden"), { description: String(e) }))
       .finally(() => setReady(true))
   }, [selectAccount])
 
@@ -224,7 +227,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
   )
   const availableKinds = useMemo(() => {
     const present = new Set(scoped.map((f) => f.kind))
-    return (Object.keys(KIND_LABELS) as FileKind[]).filter((k) => present.has(k))
+    return (Object.keys(kindLabels()) as FileKind[]).filter((k) => present.has(k))
   }, [scoped])
 
   const visible = useMemo(() => {
@@ -306,13 +309,13 @@ function Shell({ finishedTick }: { finishedTick: number }) {
 
   async function preview(f: FlatFile) {
     if (!activeId) return
-    const t = f.isLink ? undefined : toast.loading(`Lade Vorschau für ${f.name}…`)
+    const loadingId = f.isLink ? undefined : toast.loading(t("Lade Vorschau für {name}…", { name: f.name }))
     try {
       await api.preview(activeId, f.url, f.name, !!f.isLink)
     } catch (e) {
-      toast.error("Vorschau nicht möglich", { description: String(e) })
+      toast.error(t("Vorschau nicht möglich"), { description: String(e) })
     } finally {
-      if (t !== undefined) toast.dismiss(t)
+      if (loadingId !== undefined) toast.dismiss(loadingId)
     }
   }
 
@@ -368,12 +371,12 @@ function Shell({ finishedTick }: { finishedTick: number }) {
   const refreshButton = (
     <Button className={btn} disabled={!activeId || syncing} onClick={() => activeId && void runSync(activeId)}>
       {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-      {syncing ? "Indexiere…" : "Aktualisieren"}
+      {syncing ? t("Indexiere…") : t("Aktualisieren")}
     </Button>
   )
   const searchButton = (
     <Button variant="outline" className={cn(btn, "text-muted-foreground")} onClick={() => setPaletteOpen(true)}>
-      <Search /> Suchen
+      <Search /> {t("Suchen")}
       <Kbd className="gap-0.5">
         <CommandIcon className="size-3" />K
       </Kbd>
@@ -385,17 +388,17 @@ function Shell({ finishedTick }: { finishedTick: number }) {
       {refreshButton}
     </>
   )
-  const staleSubtitle = index ? `Stand: ${formatRelative(index.syncedAt)}` : undefined
+  const staleSubtitle = index ? t("Stand: {when}", { when: formatRelative(index.syncedAt) }) : undefined
 
   function renderFileView() {
-    const title = inCourse ? null : route === "new" ? "Neu seit Download" : "Alle Dateien"
+    const title = inCourse ? null : route === "new" ? t("Neu seit Download") : t("Alle Dateien")
     return (
       <div className="flex flex-col gap-4">
         {course ? (
           <>
-            <nav aria-label="Pfad" className="text-[13px] font-semibold">
+            <nav aria-label={t("Pfad")} className="text-[13px] font-semibold">
               <button className="text-primary hover:underline" onClick={() => openCourse(null)}>
-                Kurse
+                {t("Kurse")}
               </button>
               <span className="text-muted-foreground"> / {course.fullname}</span>
             </nav>
@@ -409,7 +412,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
                       variant="ghost"
                       size="icon"
                       className="size-10 rounded-[10px]"
-                      aria-label={prefs.favs.has(course.id) ? "Aus Favoriten entfernen" : "Zu Favoriten"}
+                      aria-label={prefs.favs.has(course.id) ? t("Aus Favoriten entfernen") : t("Zu Favoriten")}
                       aria-pressed={prefs.favs.has(course.id)}
                       onClick={() => prefs.toggleFav(course.id)}
                     >
@@ -418,7 +421,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
                     <span className="text-muted-foreground">
-                      {info.get(course.id)?.files ?? 0} Dateien in {course.sections.length} Abschnitten · {formatBytes(info.get(course.id)?.size ?? 0)}
+                      {t("{files} in {sections} Abschnitten", { files: fileCount(info.get(course.id)?.files ?? 0), sections: course.sections.length })} · {formatBytes(info.get(course.id)?.size ?? 0)}
                     </span>
                     <button
                       type="button"
@@ -426,14 +429,14 @@ function Shell({ finishedTick }: { finishedTick: number }) {
                       className="inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-lg border border-dashed border-input bg-card px-2.5 text-[13px] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       <FolderOpen className="size-[15px] shrink-0" />
-                      <span className="truncate">{courseDest ?? "Zielordner wählen"}</span>
+                      <span className="truncate">{courseDest ?? t("Zielordner wählen")}</span>
                     </button>
                   </div>
                   {(info.get(course.id)?.files ?? 0) > 0 && (
                     <div className="flex max-w-md items-center gap-3">
                       <Progress value={(((info.get(course.id)?.files ?? 0) - (info.get(course.id)?.newCount ?? 0)) / (info.get(course.id)?.files ?? 1)) * 100} className="flex-1" />
                       <span className="whitespace-nowrap text-[13px] font-semibold">
-                        {(info.get(course.id)?.files ?? 0) - (info.get(course.id)?.newCount ?? 0)} von {info.get(course.id)?.files ?? 0} geladen
+                        {t("{done} von {total} geladen", { done: (info.get(course.id)?.files ?? 0) - (info.get(course.id)?.newCount ?? 0), total: info.get(course.id)?.files ?? 0 })}
                       </span>
                     </div>
                   )}
@@ -443,12 +446,12 @@ function Shell({ finishedTick }: { finishedTick: number }) {
               <div className="flex flex-wrap gap-2.5">
                 {courseDest && (
                   <Button variant="outline" className={btn} onClick={() => void api.openFolder(courseDest)}>
-                    Im Finder öffnen
+                    {t("Im Finder öffnen")}
                   </Button>
                 )}
                 {courseNewFiles.length > 0 && (
                   <Button className={btn} onClick={() => askDownload(courseNewFiles)}>
-                    <ArrowDownToLine /> {courseNewFiles.length} Neues laden
+                    <ArrowDownToLine /> {t("{n} Neues laden", { n: courseNewFiles.length })}
                   </Button>
                 )}
               </div>
@@ -457,12 +460,12 @@ function Shell({ finishedTick }: { finishedTick: number }) {
         ) : (
           <PageHeader
             title={title}
-            subtitle={[`${visible.length} ${visible.length === 1 ? "Datei" : "Dateien"}`, staleSubtitle].filter(Boolean).join(" · ")}
+            subtitle={[fileCount(visible.length), staleSubtitle].filter(Boolean).join(" · ")}
             actions={
               <>
                 {route === "new" && freshTotal > 0 && (
                   <Button variant="outline" className={btn} onClick={() => askDownload(shownFiles.filter((f) => f.status !== "synced"))}>
-                    <ArrowDownToLine /> Alles Neue laden
+                    <ArrowDownToLine /> {t("Alles Neue laden")}
                   </Button>
                 )}
                 {headerActions}
@@ -475,7 +478,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
           inputRef={filterRef}
           query={query}
           onQuery={setQuery}
-          placeholder={inCourse ? "In diesem Kurs suchen" : "Dateien filtern"}
+          placeholder={inCourse ? t("In diesem Kurs suchen") : t("Dateien filtern")}
           kinds={kinds}
           availableKinds={availableKinds}
           onKinds={setKinds}
@@ -490,29 +493,29 @@ function Shell({ finishedTick }: { finishedTick: number }) {
           <>
             <div className="-mb-1 flex items-center justify-between text-[13px] text-muted-foreground">
               <span>
-                {visible.length} {visible.length === 1 ? "Datei" : "Dateien"} · {formatBytes(visible.reduce((s, f) => s + f.size, 0))}
+                {fileCount(visible.length)} · {formatBytes(visible.reduce((s, f) => s + f.size, 0))}
               </span>
               <button className="font-semibold text-primary hover:underline" onClick={() => toggle(visibleIds, !allVisibleSelected)}>
-                {allVisibleSelected ? "Auswahl aufheben" : `Alle ${visibleIds.length} auswählen`}
+                {allVisibleSelected ? t("Auswahl aufheben") : t("Alle {n} auswählen", { n: visibleIds.length })}
               </button>
             </div>
             <FileList groups={groups} selected={selected} showCourse={!course} onToggle={toggle} onPreview={preview} onDownload={(f) => askDownload([f])} />
           </>
         ) : route === "new" && !query && !kinds.length ? (
-          <StateCard icon={Sparkles} tone="success" title="Alles ist aktuell" text={`In deinen ${shownCourses.length} Kursen gibt es nichts Neues.${index ? ` Zuletzt geprüft ${formatRelative(index.syncedAt)}.` : ""}`}>
+          <StateCard icon={Sparkles} tone="success" title={t("Alles ist aktuell")} text={`${t("In deinen {n} Kursen gibt es nichts Neues.", { n: shownCourses.length })}${index ? ` ${t("Zuletzt geprüft {when}.", { when: formatRelative(index.syncedAt) })}` : ""}`}>
             <Button variant="outline" className={btn} onClick={() => showView("files")}>
-              Zu allen Dateien
+              {t("Zu allen Dateien")}
             </Button>
           </StateCard>
         ) : (
           <StateCard
             icon={FileStack}
-            title="Keine Dateien gefunden"
-            text={course?.error ?? "Passe Suche oder Filter an, oder aktualisiere den Index."}
+            title={t("Keine Dateien gefunden")}
+            text={course?.error ?? t("Passe Suche oder Filter an, oder aktualisiere den Index.")}
           >
             {(query || kinds.length > 0 || onlyNewFilter) && (
               <Button variant="outline" className={btn} onClick={resetFilters}>
-                Filter zurücksetzen
+                {t("Filter zurücksetzen")}
               </Button>
             )}
           </StateCard>
@@ -555,16 +558,16 @@ function Shell({ finishedTick }: { finishedTick: number }) {
         <StateCard
           icon={syncError ? RefreshCw : FileStack}
           tone={syncError ? "danger" : "neutral"}
-          title={syncError ? "Moodle ist gerade nicht erreichbar" : "Noch kein Konto verbunden"}
-          text={syncError ?? "Verbinde dein Moodle, um Kurse zu indexieren."}
+          title={syncError ? t("Moodle ist gerade nicht erreichbar") : t("Noch kein Konto verbunden")}
+          text={syncError ?? t("Verbinde dein Moodle, um Kurse zu indexieren.")}
         >
           {syncError && activeId ? (
             <Button className={btn} onClick={() => void runSync(activeId)}>
-              Erneut versuchen
+              {t("Erneut versuchen")}
             </Button>
           ) : (
             <Button className={btn} onClick={() => setOnboarding(true)}>
-              Moodle verbinden
+              {t("Moodle verbinden")}
             </Button>
           )}
         </StateCard>
@@ -601,8 +604,8 @@ function Shell({ finishedTick }: { finishedTick: number }) {
     return (
       <div className="flex flex-col gap-5">
         <PageHeader
-          title={favOnly ? "Favoriten" : "Kurse"}
-          subtitle={[`${list.length} ${list.length === 1 ? "Kurs" : "Kurse"}`, staleSubtitle].filter(Boolean).join(" · ")}
+          title={favOnly ? t("Favoriten") : t("Kurse")}
+          subtitle={[courseCount(list.length), staleSubtitle].filter(Boolean).join(" · ")}
           actions={headerActions}
         />
         {list.length + hiddenList.length > 0 ? (
@@ -618,13 +621,13 @@ function Shell({ finishedTick }: { finishedTick: number }) {
             onToggleHidden={prefs.toggleHidden}
           />
         ) : favOnly ? (
-          <StateCard icon={Star} title="Noch keine Favoriten" text="Markiere Kurse mit dem Stern, dann findest du sie hier auf einen Blick.">
+          <StateCard icon={Star} title={t("Noch keine Favoriten")} text={t("Markiere Kurse mit dem Stern, dann findest du sie hier auf einen Blick.")}>
             <Button variant="outline" className={btn} onClick={() => showView("courses")}>
-              Zu allen Kursen
+              {t("Zu allen Kursen")}
             </Button>
           </StateCard>
         ) : (
-          <StateCard icon={FileStack} title="Keine Kurse" text="Auf diesem Konto sind keine Kurse eingeschrieben." />
+          <StateCard icon={FileStack} title={t("Keine Kurse")} text={t("Auf diesem Konto sind keine Kurse eingeschrieben.")} />
         )}
       </div>
     )
@@ -641,7 +644,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
             setAccounts((prev) => [...prev.filter((a) => a.id !== account.id), account])
             await selectAccount(account.id)
             setOnboarding(false)
-            toast.success(`Mit ${account.siteName || account.siteUrl} verbunden`)
+            toast.success(t("Mit {name} verbunden", { name: account.siteName || account.siteUrl }))
           }}
         />
       </div>
@@ -670,7 +673,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
             <Card className="flex items-center gap-4 px-5 py-3.5" role="status">
               <Loader2 className="size-5 shrink-0 animate-spin text-primary" />
               <span className="truncate text-sm font-bold">
-                Kurse werden eingelesen{sync.total ? ` … Kurs ${Math.min(sync.done + 1, sync.total)} von ${sync.total}` : " …"}
+                {t("Kurse werden eingelesen")}{sync.total ? ` … ${t("Kurs {n} von {total}", { n: Math.min(sync.done + 1, sync.total), total: sync.total })}` : " …"}
                 {sync.course && <span className="font-normal text-muted-foreground"> · {sync.course}</span>}
               </span>
               <Progress value={sync.total ? (sync.done / sync.total) * 100 : null} className="ml-auto max-w-60 flex-1" />
@@ -683,13 +686,13 @@ function Shell({ finishedTick }: { finishedTick: number }) {
             {selected.size > 0 && (
               <div className="sticky bottom-4 z-10 mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-slate-900 py-3 pl-[22px] pr-3 text-white shadow-[0_12px_32px_rgba(17,24,39,0.25)] dark:border dark:bg-card dark:text-foreground">
                 <span className="min-w-48 flex-1 text-[15px] font-bold">
-                  {selected.size} {selected.size === 1 ? "Datei" : "Dateien"} ausgewählt · {formatBytes(selectedSize)}
+                  {t("{files} ausgewählt", { files: fileCount(selected.size) })} · {formatBytes(selectedSize)}
                 </span>
                 <Button variant="ghost" className="h-11 rounded-xl px-3.5 font-semibold text-slate-300 hover:bg-white/10 hover:text-white dark:text-muted-foreground" onClick={() => setSelected(new Set())}>
-                  Auswahl aufheben <Kbd>esc</Kbd>
+                  {t("Auswahl aufheben")} <Kbd>esc</Kbd>
                 </Button>
                 <Button className={btn} onClick={() => askDownload(selectedFiles)}>
-                  <Download /> Herunterladen
+                  <Download /> {t("Herunterladen")}
                 </Button>
               </div>
             )}
@@ -707,7 +710,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
           setAccounts((prev) => [...prev.filter((a) => a.id !== account.id), account])
           setLoginOpen(false)
           setLoginPrefill(undefined)
-          toast.success(`Mit ${account.siteName || account.siteUrl} verbunden`)
+          toast.success(t("Mit {name} verbunden", { name: account.siteName || account.siteUrl }))
           void selectAccount(account.id)
         }}
       />
@@ -720,7 +723,7 @@ function Shell({ finishedTick }: { finishedTick: number }) {
           onQueued={() => {
             setSelected(new Set())
             setDestTick((n) => n + 1)
-            toast.success("Download gestartet", { action: { label: "Anzeigen", onClick: () => showView("downloads") } })
+            toast.success(t("Download gestartet"), { action: { label: t("Anzeigen"), onClick: () => showView("downloads") } })
           }}
         />
       )}
