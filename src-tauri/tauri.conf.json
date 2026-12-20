@@ -21,7 +21,9 @@
         "hiddenTitle": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
@@ -35,6 +37,15 @@
     ],
     "macOS": {
       "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAzMjRFQjVCNTM3MjgzQzUKUldURmczSlRXK3NrQTBOWGpzZlBjS05yQXJmSnN4M1pvR3BubFFPNmhFanJoc2QzYzBmZTU0cmwK",
+      "endpoints": [
+        "https://github.com/EinsLucaaa/moodle-sync/releases/latest/download/latest.json"
+      ]
     }
   }
 }
