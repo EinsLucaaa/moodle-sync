@@ -40,7 +40,8 @@ export async function checkForUpdate(): Promise<string | null> {
   set({ status: "checking" })
   try {
     const { check } = await import("@tauri-apps/plugin-updater")
-    const update = await check()
+    // GitHub liefert Release-Dateien bei "Accept: application/json" mit 404 aus.
+    const update = await check({ headers: { Accept: "application/octet-stream" } })
     if (!update) {
       pending = null
       set({ status: "uptodate" })
